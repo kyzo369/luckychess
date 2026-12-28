@@ -1,0 +1,3181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lucky Chess beta 2.0</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #ff9d1e;
+    --fg: #ffe7c2;
+    --bg: #1b2326;
+    --l: #b9b49a;
+    --d: #4b5a50;
+    --t: #24403a;
+    color-scheme: dark;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  *, *::before, *::after { box-sizing: inherit; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 19px/1.15 'VT323', monospace;
+    text-align: center;
+    height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+
+  /* Retro swirling casino backdrop */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: -60%;
+    z-index: -1;
+    background: repeating-conic-gradient(from 0deg, #1b2326 0 14deg, var(--t) 22deg 30deg, #1b2326 46deg 60deg);
+    filter: blur(22px);
+    animation: swirl 60s linear infinite;
+  }
+
+  /* Subtle CRT scanlines */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    pointer-events: none;
+    background: repeating-linear-gradient(#0000 0 2px, #0004 2px 4px);
+    box-shadow: inset 0 0 90px #000;
+  }
+  @keyframes swirl { to { transform: rotate(360deg); } }
+
+  main {
+    width: 100%;
+    max-width: 1200px;
+    height: 100dvh;
+    margin: 0 auto;
+    padding: 4px 12px 4px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  header {
+    width: 100%;
+    max-width: 980px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .header-top {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px 18px;
+  }
+
+  #username {
+    font: inherit;
+    font-size: clamp(16px, 2.3vh, 20px);
+    background: #11171ae6;
+    color: var(--fg);
+    border: 2px solid var(--gold);
+    border-radius: 6px;
+    padding: 3px 10px;
+    width: clamp(140px, 22vw, 210px);
+    text-align: center;
+    box-shadow: 0 3px 0 #8a4b00;
+    outline: none;
+  }
+  #username::placeholder {
+    color: #d8c6a888;
+  }
+  #username:focus {
+    background: #1b2429;
+    box-shadow: 0 3px 0 #8a4b00, 0 0 10px #ff9d1e66;
+  }
+
+  h1, h2 {
+    font-family: 'VT323', monospace;
+    color: var(--gold);
+    font-weight: 400;
+    text-shadow: 3px 3px 0 #000;
+    margin: 0;
+  }
+  h1 { font-size: clamp(26px, 4.4vh, 42px); transform: rotate(-1.2deg); line-height: 1; }
+  h2 { font-size: clamp(22px, 4vh, 34px); }
+
+  #proverb {
+    width: 100%;
+    max-width: 820px;
+    color: #d8c6a8;
+    font-size: clamp(12px, 1.7vh, 14px);
+    font-style: italic;
+    line-height: 1.1;
+    opacity: 0.85;
+    text-shadow: 1px 1px 0 #000;
+    margin: -2px 0 1px;
+  }
+
+  #msg {
+    width: 100%;
+    max-width: 820px;
+    min-height: 1.75em;
+    background: #000b;
+    color: var(--gold);
+    border-left: 5px solid var(--gold);
+    border-right: 5px solid var(--gold);
+    padding: 3px 10px;
+    margin: 0;
+    display: grid;
+    place-content: center;
+    font-size: clamp(15px, 2.3vh, 20px);
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  /* Two-column arena: avatar/chat on the LEFT, bigger board on the RIGHT */
+  #arena {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(12px, 3vw, 36px);
+    padding: 2px 0;
+    overflow: hidden;
+  }
+
+  /* Opponent avatar & speech bubble */
+  #chat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: clamp(200px, 23vw, 280px);
+    margin: 0;
+    flex-shrink: 0;
+  }
+  #chat[hidden] { display: none; }
+
+  #avWrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    z-index: 2;
+  }
+
+  #av {
+    flex: none;
+    width: clamp(190px, 34vh, 270px);
+    height: clamp(190px, 34vh, 270px);
+    position: relative;
+    z-index: 2;
+    filter: drop-shadow(0 8px 14px #000e);
+    display: block;
+  }
+  #av svg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: 12px;
+    border: 3px solid var(--gold);
+    background: #111;
+    image-rendering: pixelated;
+  }
+  #av [hidden] { display: none !important; }
+
+  /* Joseph outfit switcher button */
+  #outfitBtn {
+    font: inherit;
+    font-size: 15px;
+    padding: 2px 10px;
+    margin-top: 2px;
+    background: #11171a;
+    color: #ffe285;
+    border: 2px solid var(--gold);
+    border-radius: 6px;
+    box-shadow: 0 3px 0 #8a4b00;
+    cursor: pointer;
+    position: relative;
+    z-index: 3;
+  }
+  #outfitBtn[hidden] { display: none !important; }
+  #outfitBtn:hover { filter: brightness(1.15); transform: translateY(-1px); }
+  #outfitBtn:active { transform: translateY(2px); box-shadow: 0 1px 0 #8a4b00; }
+
+  #q {
+    position: relative;
+    max-width: 100%;
+    width: 100%;
+    margin: 2px 0 0;
+    text-align: center;
+    font-size: clamp(15px, 2.2vh, 19px);
+  }
+  #q:not(:empty) {
+    background: #fff7df;
+    color: #111;
+    border: 3px solid #111;
+    border-radius: 8px;
+    padding: 5px 10px;
+    box-shadow: 3px 3px 0 #000a;
+  }
+  #q:not(:empty)::before {
+    content: "";
+    position: absolute;
+    left: calc(50% - 8px);
+    bottom: 100%;
+    border: 8px solid transparent;
+    border-bottom: 8px solid #fff7df;
+    border-top: 0;
+  }
+
+  /* Ability description box under opponent portrait */
+  #ability {
+    width: 100%;
+    margin-top: 10px;
+    background: #0d1417e6;
+    color: #ffe7c2;
+    border: 2px solid var(--gold);
+    border-radius: 8px;
+    padding: 6px 9px;
+    font-size: clamp(13px, 1.85vh, 16px);
+    line-height: 1.2;
+    text-align: center;
+    box-shadow: 0 3px 0 #8a4b00, inset 0 0 10px #0008;
+  }
+  #ability[hidden] { display: none !important; }
+
+  /* Live material points counter */
+  #matBar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: #0d1417e6;
+    color: #ffe7c2;
+    border: 2px solid var(--gold);
+    border-radius: 6px;
+    padding: 2px 12px;
+    font-size: clamp(14px, 2vh, 17px);
+    box-shadow: 0 2px 0 #8a4b00;
+  }
+  #matBar b { color: var(--gold); }
+  #matBar .adv {
+    padding: 0 6px;
+    border-radius: 4px;
+    background: #ffffff18;
+    color: #fff7df;
+  }
+  #matBar .adv.pos { background: #1e7d3c; color: #d8ffe4; }
+  #matBar .adv.neg { background: #9c1f2f; color: #ffd9df; }
+
+  /* Full animated arm SVG overlay for Fat Gojo */
+  .gojo-arm-svg {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 34;
+  }
+
+  /* Rori's grey cat rolling across the entire table */
+  .cat-jump {
+    position: fixed;
+    left: 50%;
+    top: 52%;
+    width: clamp(92px, 16vh, 145px);
+    height: clamp(92px, 16vh, 145px);
+    z-index: 35;
+    pointer-events: none;
+    filter: drop-shadow(0 12px 16px #000c);
+    image-rendering: pixelated;
+    transform-origin: center center;
+    animation: catRollAcross 1.75s cubic-bezier(.22,.61,.36,1) forwards;
+  }
+  @keyframes catRollAcross {
+    0%   { transform: translate(-62vw, -10vh) rotate(0deg) scale(0.9); opacity: 0; }
+    10%  { transform: translate(-42vw, 4vh) rotate(140deg) scale(1.1); opacity: 1; }
+    25%  { transform: translate(-22vw, -12vh) rotate(360deg) scale(1.15); opacity: 1; }
+    42%  { transform: translate(-4vw, 6vh) rotate(560deg) scale(1.2); opacity: 1; }
+    58%  { transform: translate(16vw, -10vh) rotate(780deg) scale(1.15); opacity: 1; }
+    75%  { transform: translate(34vw, 5vh) rotate(980deg) scale(1.1); opacity: 1; }
+    90%  { transform: translate(50vw, -6vh) rotate(1180deg) scale(1.0); opacity: 1; }
+    100% { transform: translate(65vw, 8vh) rotate(1320deg) scale(0.85); opacity: 0; }
+  }
+  .gojo-drinking .gojo-head {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: gojoHeadTilt 1.25s ease-in-out forwards;
+  }
+  .gojo-drinking .mouth {
+    animation: gojoDrinkMouth 0.25s ease-in-out infinite alternate;
+  }
+  @keyframes gojoLiftCan {
+    0%   { transform: translate(0, 0) rotate(0deg); }
+    25%  { transform: translate(-18px, -11px) rotate(-38deg); }
+    65%  { transform: translate(-20px, -13px) rotate(-52deg); }
+    85%  { transform: translate(-18px, -11px) rotate(-38deg); }
+    100% { transform: translate(0, 0) rotate(0deg); }
+  }
+  @keyframes gojoHeadTilt {
+    0%, 100% { transform: rotate(0deg) translateY(0); }
+    28%, 72% { transform: rotate(-6deg) translateY(-2px); }
+  }
+  @keyframes gojoDrinkMouth {
+    from { transform: scaleY(0.7); }
+    to   { transform: scaleY(1.35); }
+  }
+
+  .gojo-open-mouth .mouth {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scaleY(2.2) scaleX(1.15);
+  }
+  .gojo-chewing .mouth {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: gojoChomp 0.16s ease-in-out infinite alternate;
+  }
+  @keyframes gojoChomp {
+    from { transform: scaleY(0.45) scaleX(1.08); }
+    to   { transform: scaleY(1.9) scaleX(0.95); }
+  }
+
+  /* 3D Casino Table & Larger Board */
+  #table {
+    position: relative;
+    z-index: 1;
+    perspective: 1200px;
+    width: min(calc(100dvh - 150px), 76vh, 72vw, 720px);
+    padding: 10px 12px 16px;
+    margin: 0;
+    border-radius: 30% 30% 14px 14px / 18px 18px 14px 14px;
+    background: radial-gradient(ellipse at 50% 30%, #ffffff22, #00000077), var(--t);
+    border: 8px solid #6b3f1f;
+    border-bottom-width: 12px;
+    border-bottom-color: #3f220e;
+    box-shadow: inset 0 0 22px #000b, 0 12px 20px #000c;
+    flex-shrink: 1;
+  }
+
+  #b {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    width: 100%;
+    border: 4px solid #11171a;
+    border-image: repeating-linear-gradient(45deg, #ff9d1e 0 10px, #11171a 10px 20px) 12;
+    border-radius: 4px;
+    transform: rotateX(18deg);
+    transform-style: preserve-3d;
+    transform-origin: 50% 50%;
+    box-shadow: 0 5px 0 #8a4b00, 0 11px 0 #4a2800, 0 22px 18px #000d;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  .s {
+    aspect-ratio: 1;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--l);
+    font-size: clamp(24px, 6.2vh, 60px);
+    line-height: 1;
+    position: relative;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    box-shadow: inset 2px 2px 0 #fff4, inset -2px -2px 0 #0005;
+    display: grid;
+    place-items: center;
+  }
+  .s.d { background: var(--d); }
+
+  /* Rick Sanchez's glowing center portal squares */
+  .s.portal {
+    background: radial-gradient(circle at 50% 50%, #eaffc2 0%, #5dff78 24%, #19a84a 58%, #072914 100%) !important;
+    box-shadow: inset 0 0 14px #5dff78, 0 0 12px #39ff1488;
+    animation: portalPulse 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes portalPulse {
+    from { filter: brightness(0.92) saturate(1.1); }
+    to   { filter: brightness(1.22) saturate(1.4); }
+  }
+
+  /* Makima pawn conversion glow animation */
+  .s.converted {
+    animation: makimaConvert 0.9s ease-out;
+  }
+  @keyframes makimaConvert {
+    0%   { background: #ff4da6; box-shadow: inset 0 0 28px #fff, 0 0 24px #ff2e88; transform: scale(1.15); }
+    50%  { background: #b81f5a; box-shadow: inset 0 0 20px #ff99c8, 0 0 18px #ff2e88; transform: scale(1.06); }
+    100% { transform: scale(1); }
+  }
+
+  /* Board coordinate labels */
+  .coord-r, .coord-f {
+    position: absolute;
+    font-size: clamp(12px, 1.85vh, 17px);
+    font-weight: 700;
+    line-height: 1;
+    pointer-events: none;
+    color: #0b0e10;
+    text-shadow: 0 0 3px #fff, 0 1px 0 #fff;
+    z-index: 2;
+  }
+  .s.d .coord-r, .s.d .coord-f {
+    color: #fff6d6;
+    text-shadow: 0 0 3px #000, 0 1px 2px #000;
+  }
+  .coord-r { top: 2px; left: 4px; }
+  .coord-f { bottom: 2px; right: 4px; }
+
+  /* Subtle warm gold/amber highlight for last move */
+  .s.last-from {
+    box-shadow: inset 0 0 0 999px rgba(255, 196, 54, 0.28), inset 0 0 0 2px rgba(255, 196, 54, 0.65);
+  }
+  .s.last-to {
+    box-shadow: inset 0 0 0 999px rgba(255, 157, 30, 0.36), inset 0 0 0 3px rgba(255, 210, 63, 0.8);
+  }
+
+  .s.sel {
+    box-shadow: inset 0 0 0 5px var(--gold), 0 0 14px var(--gold);
+    z-index: 4;
+  }
+  .s.to { z-index: 3; }
+  .s.to::after {
+    content: "";
+    position: absolute;
+    inset: 33%;
+    border-radius: 50%;
+    background: #22d366cc;
+    border: 2px solid #fff;
+    pointer-events: none;
+  }
+  .s.cap {
+    box-shadow: inset 0 0 0 5px #ff2e4c, 0 0 16px #ff2e4c;
+    z-index: 5;
+  }
+  .s.cap::after {
+    content: "";
+    position: absolute;
+    inset: 10%;
+    border-radius: 50%;
+    background: transparent;
+    border: 4px dashed #ffd23f;
+    pointer-events: none;
+  }
+
+  .s span {
+    display: block;
+    pointer-events: none;
+    transform-origin: 50% 85%;
+    transform: translateZ(6px) rotateX(-34deg) scale(1.22);
+    filter: drop-shadow(0 6px 2px #000a);
+    transition: transform 0.14s ease;
+  }
+  .s span.w {
+    color: #fff7df;
+    text-shadow: 1px 1px 0 #c9b98f, 2px 2px 0 #9b8b66, 3px 3px 0 #5c5038, 0 0 3px #000;
+  }
+  .s span.k {
+    color: #1f2428;
+    text-shadow: 1px 1px 0 #555f66, 2px 2px 0 #111, 3px 3px 0 #000, -1px -1px 0 #aab;
+  }
+  .s.sel span {
+    transform: translateZ(26px) rotateX(-34deg) scale(1.38);
+  }
+
+  /* Floating animated piece clone */
+  .moving-piece {
+    position: fixed;
+    pointer-events: none;
+    z-index: 22;
+    display: grid;
+    place-items: center;
+    line-height: 1;
+    filter: drop-shadow(0 12px 6px #000c);
+    transition: transform 0.28s cubic-bezier(0.22, 0.85, 0.32, 1);
+  }
+  .moving-piece.w {
+    color: #fff7df;
+    text-shadow: 1px 1px 0 #c9b98f, 2px 2px 0 #9b8b66, 3px 3px 0 #5c5038, 0 0 3px #000;
+  }
+  .moving-piece.k {
+    color: #1f2428;
+    text-shadow: 1px 1px 0 #555f66, 2px 2px 0 #111, 3px 3px 0 #000, -1px -1px 0 #aab;
+  }
+
+  /* Explicit START button overlay */
+  #startOverlay {
+    position: absolute;
+    inset: 0;
+    z-index: 12;
+    display: grid;
+    place-content: center;
+    background: radial-gradient(circle, #000a 0%, #0004 75%);
+    border-radius: inherit;
+    padding: 16px;
+  }
+  #startOverlay[hidden] { display: none !important; }
+  #startBtn {
+    font: inherit;
+    font-size: clamp(32px, 6vw, 46px);
+    padding: 12px 42px;
+    background: linear-gradient(180deg, #ffd463 0%, #ff9d1e 100%);
+    color: #1b1200;
+    border: 4px solid #11171a;
+    border-radius: 10px;
+    box-shadow: 0 8px 0 #8a4b00, 0 0 28px #ff9d1eaa;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: transform 0.1s, filter 0.15s;
+  }
+  #startBtn:hover { filter: brightness(1.08); transform: translateY(-3px) rotate(-1deg); }
+  #startBtn:active { transform: translateY(5px); box-shadow: 0 2px 0 #8a4b00; }
+
+  /* Controls & Footer */
+  footer {
+    width: 100%;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    flex-shrink: 0;
+  }
+  button:not(.s):not(#startBtn):not(#outfitBtn), select {
+    font: inherit;
+    font-size: clamp(15px, 2.2vh, 19px);
+    background: #11171ae6;
+    color: var(--gold);
+    border: 2px solid var(--gold);
+    border-radius: 6px;
+    padding: 4px 12px;
+    box-shadow: 0 3px 0 #8a4b00;
+    cursor: pointer;
+  }
+  button:not(.s):not(#startBtn):not(#outfitBtn):hover { transform: translateY(-2px) rotate(-1deg); }
+  button:not(.s):not(#startBtn):not(#outfitBtn):active { transform: translateY(2px); box-shadow: 0 1px 0 #8a4b00; }
+
+  /* Modal Overlay */
+  #o {
+    position: fixed;
+    inset: 0;
+    background: #000d;
+    display: none;
+    place-content: center;
+    padding: 16px;
+    z-index: 25;
+    overflow: auto;
+  }
+  #box {
+    background: #151c20;
+    border: 4px solid var(--gold);
+    border-radius: 12px;
+    padding: 18px 22px;
+    min-width: min(320px, 90vw);
+    max-width: 640px;
+    box-shadow: 0 12px 32px #000e;
+  }
+  #box button { margin: 6px; }
+
+  /* Side-by-side comparison panels for Blackjack & Barbut final reveal */
+  .compare-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: stretch;
+    gap: 14px;
+    margin: 12px auto 6px;
+  }
+  .compare-side {
+    flex: 1 1 200px;
+    background: #0005;
+    border: 2px solid #ffffff26;
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .compare-side.winner {
+    border-color: var(--gold);
+    box-shadow: 0 0 16px #ff9d1e44;
+  }
+  .compare-label {
+    font-size: 20px;
+    color: var(--gold);
+    letter-spacing: 0.5px;
+  }
+
+  /* Coin (faster spin) */
+  .coin {
+    width: 112px;
+    height: 112px;
+    margin: 12px auto;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #ffe285, #ff9d1e 65%, #b86600);
+    color: #2b1500;
+    border: 6px double #11171a;
+    box-shadow: 0 7px 0 #8a4b00;
+    display: grid;
+    place-content: center;
+    font-size: 26px;
+    font-weight: 700;
+  }
+  .spin { animation: spin 0.14s linear infinite; }
+  @keyframes spin { 50% { transform: scaleX(0.08) translateY(-20px); } }
+
+  /* Glossy 3D CSS-Grid Pip Dice (faster tumble) */
+  .dice-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    margin: 8px auto;
+  }
+  .die {
+    width: 72px;
+    height: 72px;
+    padding: 8px;
+    display: grid;
+    grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+    place-items: center;
+    border-radius: 14px;
+    background: linear-gradient(145deg, #ffffff 0%, #f0ead6 55%, #cfc4a8 100%);
+    border: 3px solid #2b241d;
+    box-shadow:
+      inset 3px 3px 4px #ffffff,
+      inset -3px -3px 6px #0003,
+      0 6px 0 #7a6f59,
+      0 12px 18px #000a;
+    transition: transform 0.15s, background 0.15s;
+  }
+  .die.roll { animation: tumble 0.13s linear infinite; }
+  @keyframes tumble {
+    0%   { transform: rotate(0deg) scale(1.06) translateY(-4px); }
+    25%  { transform: rotate(18deg) scale(0.96) translateY(3px); }
+    50%  { transform: rotate(-16deg) scale(1.08) translateY(-6px); }
+    75%  { transform: rotate(12deg) scale(0.98) translateY(2px); }
+    100% { transform: rotate(0deg) scale(1.06) translateY(-4px); }
+  }
+  .die.fail {
+    background: linear-gradient(145deg, #ff5e73 0%, #d91c36 60%, #8a0c1d 100%);
+    border-color: #3d040b;
+    box-shadow:
+      inset 3px 3px 4px #ff9aa8,
+      inset -3px -3px 6px #0004,
+      0 6px 0 #590611,
+      0 0 24px #ff2e4c;
+  }
+  .die.fail .pip { background: #fff7df; box-shadow: inset 0 2px 2px #0006; }
+  .pip {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #1a1816;
+    box-shadow: inset 0 2px 3px #000, 0 1px 1px #fff8;
+  }
+  .die .p-tl { grid-area: 1 / 1; }
+  .die .p-tr { grid-area: 1 / 3; }
+  .die .p-ml { grid-area: 2 / 1; }
+  .die .p-c  { grid-area: 2 / 2; }
+  .die .p-mr { grid-area: 2 / 3; }
+  .die .p-bl { grid-area: 3 / 1; }
+  .die .p-br { grid-area: 3 / 3; }
+
+  /* Cards */
+  .card {
+    display: inline-block;
+    background: #fff;
+    color: #111;
+    border: 3px solid #11171a;
+    border-radius: 6px;
+    padding: 10px 8px;
+    margin: 3px;
+    min-width: 34px;
+    font-size: 22px;
+    box-shadow: 4px 5px 0 #000a;
+    transform: rotate(-3deg);
+    animation: deal 0.25s;
+  }
+  .card:nth-of-type(even) { transform: rotate(3deg); }
+  @keyframes deal { from { transform: translateY(-40px) rotate(18deg); opacity: 0; } }
+
+  /* FX */
+  .shake { animation: shake 0.55s; }
+  @keyframes shake {
+    20%, 60% { transform: translate(-12px, 6px) rotate(-1.5deg); }
+    40%, 80% { transform: translate(12px, -6px) rotate(1.5deg); }
+  }
+  .p { position: fixed; pointer-events: none; z-index: 28; font-size: 28px; }
+  #fl { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 26; }
+  .ban {
+    position: fixed;
+    left: 0; right: 0; top: 38%;
+    z-index: 29;
+    font-size: clamp(38px, 8vw, 56px);
+    color: var(--gold);
+    background: #000e;
+    border-top: 4px solid var(--gold);
+    border-bottom: 4px solid var(--gold);
+    padding: 14px;
+    pointer-events: none;
+  }
+
+  small { color: #d8c6a8; font-size: clamp(13px, 1.85vh, 16px); line-height: 1.1; }
+  .copyright {
+    color: #b7a382;
+    font-size: clamp(12px, 1.7vh, 14px);
+    letter-spacing: 0.8px;
+    opacity: 0.88;
+  }
+
+  /* Dev Console (colț dreapta-jos, parolă: kyzo9990) */
+  #devBtn {
+    position: fixed;
+    right: 10px;
+    bottom: 10px;
+    z-index: 40;
+    font: inherit;
+    font-size: 14px;
+    padding: 3px 9px;
+    background: #11171ad9;
+    color: #ffe7c2aa;
+    border: 1px solid #ff9d1e88;
+    border-radius: 6px;
+    cursor: pointer;
+    box-shadow: 0 2px 0 #000a;
+  }
+  #devBtn:hover { color: var(--gold); border-color: var(--gold); }
+  #devPanel {
+    position: fixed;
+    right: 10px;
+    bottom: 44px;
+    z-index: 41;
+    width: 225px;
+    background: #12181cf2;
+    border: 2px solid var(--gold);
+    border-radius: 10px;
+    padding: 10px;
+    box-shadow: 0 8px 24px #000d;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+  }
+  #devPanel[hidden] { display: none !important; }
+  #devPanel .dev-title {
+    color: var(--gold);
+    font-size: 17px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #devPanel input {
+    font: inherit;
+    font-size: 15px;
+    background: #0b1013;
+    color: var(--fg);
+    border: 1px solid var(--gold);
+    border-radius: 5px;
+    padding: 3px 7px;
+    width: 100%;
+    outline: none;
+  }
+  #devPanel button {
+    font: inherit;
+    font-size: 15px;
+    padding: 3px 8px;
+    margin: 0;
+  }
+  #devPanel .dev-row { display: flex; gap: 6px; }
+  #devPanel .dev-row input { flex: 1; }
+  #devPanel .dev-active {
+    background: #8a1626 !important;
+    border-color: #ff4d6a !important;
+    color: #fff !important;
+  }
+  #devMsg {
+    font-size: 13px;
+    color: #ffd285;
+    min-height: 1.2em;
+  }
+
+  /* Responsive stacked fallback on narrow mobile screens (still no scroll) */
+  @media (max-width: 720px) {
+    #arena {
+      flex-direction: column;
+      gap: 6px;
+    }
+    #chat {
+      flex-direction: row;
+      width: 100%;
+      max-width: 440px;
+      gap: 10px;
+    }
+    #av {
+      width: clamp(86px, 15vh, 118px);
+      height: clamp(86px, 15vh, 118px);
+    }
+    #q {
+      flex: 1;
+      margin: 0;
+      font-size: clamp(14px, 2vh, 17px);
+    }
+    #q:not(:empty)::before {
+      left: -8px;
+      top: calc(50% - 8px);
+      bottom: auto;
+      border: 8px solid transparent;
+      border-right: 8px solid #fff7df;
+      border-left: 0;
+    }
+    #table {
+      width: min(94vw, 50vh);
+      padding: 8px 10px 14px;
+      border-width: 6px;
+      border-bottom-width: 10px;
+    }
+    .s {
+      font-size: clamp(18px, 4.6vw, 34px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body::before, .shake, .spin, .card, .die.roll, #av * { animation: none !important; }
+    .moving-piece { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="header-top">
+      <h1>Lucky Chess beta 2.0</h1>
+      <input id="username" type="text" placeholder="Username..." maxlength="20" aria-label="Username">
+    </div>
+    <div id="proverb" aria-live="polite"></div>
+    <div id="msg" aria-live="polite"></div>
+    <div id="matBar" aria-live="polite">Material: <b>39</b> vs <b>39</b></div>
+  </header>
+
+  <div id="arena">
+    <div id="chat" hidden>
+      <div id="avWrap">
+        <div id="av">
+          <div id="svgWrap"></div>
+        </div>
+        <button id="outfitBtn" type="button" hidden>Outfit: 1/3</button>
+      </div>
+      <div id="q" aria-live="polite"></div>
+      <div id="ability" hidden></div>
+    </div>
+
+    <div id="table">
+      <div id="b"></div>
+      <div id="startOverlay">
+        <button id="startBtn" type="button">▶ START</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="controls">
+      <select id="mode" aria-label="Opponent"></select>
+      <button id="new" type="button">New game</button>
+      <button id="mu" type="button">Mute</button>
+    </div>
+    <small>While you’re in check, your move doesn’t depend on luck. Rolling a <b>4</b> fails the move!</small>
+    <div class="copyright">© 2026 CO2 kyzo</div>
+  </footer>
+</main>
+
+<div id="o"><div id="box"></div></div>
+<div id="fl"></div>
+
+<button id="devBtn" type="button" title="Dev Console" hidden>DEV</button>
+<div id="devPanel" hidden>
+  <div class="dev-title">
+    <span>⚙ Dev Console</span>
+    <button id="devClose" type="button" style="padding:0 6px;font-size:13px;">✕</button>
+  </div>
+  <div id="devAuth">
+    <input id="devPass" type="password" placeholder="Password...">
+    <button id="devUnlock" type="button" style="margin-top:6px;width:100%;">Unlock</button>
+  </div>
+  <div id="devTools" hidden style="display:flex;flex-direction:column;gap:6px;">
+    <button id="devDelMode" type="button">Delete Mode: OFF</button>
+    <div class="dev-row">
+      <input id="devSq" type="text" placeholder="Square (ex: e2)" maxlength="2">
+      <button id="devDelSq" type="button">Del</button>
+    </div>
+  </div>
+  <div id="devMsg"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const G = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' };
+
+  // [name, lightSq, darkSq, tableColor, particles, quotes (start|capture|lose piece|fail|win|lose)]
+  const B = [
+    ['Kishibe', '#c9bfae', '#4d4038', '#5a4a3a', '🥃 🔪 💢',
+      "Come on, show me you're not predictable.|One mistake. That's all I needed.|Fine. You've got some brains left.|Too much to drink. Or too little.|Lesson over.|Huh. You're crazy enough. I like it."],
+    ['Makima', '#f1d7c8', '#8c2f39', '#6e1f2c', '🌸 🕊️ 🌹',
+      "Sit. Let's play nicely.|That piece was already mine.|Interesting. Go on.|It doesn't matter. I can wait.|Good. You did just what I wanted.|Oh. That wasn't the plan."],
+    ['Judge Holden', '#e8cf9d', '#8a4a22', '#9a5a20', '🔥 ⚖️ 🌵',
+      "Every game longs to be war.|Fate signed it. I only read it.|A loss, noted in my ledger.|The dice forget who I am. Briefly.|The game ends as it must.|5005 ... ▓▒░ 𝕵𝖚𝖉𝖌𝖊 ░▒▓ ⸸ 5005 ⸸ Nothing ends."],
+    ['Cthulhu', '#a8cbb7', '#1f4d4a', '#0f5a55', '🐙 🌊 🫧',
+      "Mortal, you woke me for chess?|The abyss takes your piece.|One tentacle less. I have plenty.|The stars are not aligned.|Ph'nglui... I mean, checkmate.|Back to sleep. Five more minutes."],
+    ['Rasmus', '#f7c6e0', '#4b2a7b', '#a01c7a', '📼 🌴 ⚡',
+      "Do you know who you are? Let's find out.|Noise, color, one piece fewer.|Do you remember why you're doing this?|The tape got tangled.|Level complete. Feel better?|Maybe it was only a dream."],
+    ['Freddy Fazbear', '#d9b98c', '#5b3216', '#3a2410', '🍕 🎈 🎵',
+      "Welcome to the night shift!|Closing time for your piece.|Hey! That one was for the show.|Power is running low...|Har har. You didn't make it to six.|It's six o'clock. You got away."],
+    ['Rudy', '#d5e4ea', '#37606f', '#1d5a78', '🤖 ⚙️ 🔩',
+      "I simulated this match a million times.|Result matches my calculations.|Acceptable loss. Recalculating.|Mechanical error. Unpleasant.|Probability was on my side.|I modeled you wrong. Impressive."],
+    ['Rick Sanchez', '#d6f0c2', '#3d3a78', '#3b2f8a', '🧪 ⚗️ 🛸',
+      "Chess? Seriously? *burp* Fine.|Science. Your piece? Gone.|I let you have that. Obviously.|This universe is rigged.|You lose like this in every dimension.|Some Rick won this. Not me."],
+    ['Joseph Joestar', '#f3e2b0', '#1e6a86', '#14606a', '🃏 🍀 ✨',
+      "Your next line is: \"That's not fair!\"|Ha! Saw that coming.|Hey! That was my bait... I think.|I can't possibly miss.|The trick worked again!|Oh no! Strategic retreat!"],
+    ['Christian G.', '#dce8f7', '#264b7d', '#1a365d', '🥤 🍔 💙',
+      "Hold on, let me chug this Pepsi Max first!|Mmmm, delicious piece!|Hey! That was my snack!|I'm getting hungry...|Burp! Easy win.|I ran out of Pepsi Max..."],
+    ['Rori', '#f6dce8', '#7a4d66', '#4a2b3d', '🐱 🎀 ✨',
+      "Hi! Be nice, my cat is watching.|Oops, took that one!|Hey, don't scare the kitty!|My cat bumped the table...|Yay! Kitty gets treats!|Good game, I want a rematch!"],
+    ['test', '#cfd8dc', '#455a64', '#2c3d45', '🧪 ✅ ⚙️',
+      "Test mode engaged. You have 2 rooks!|Captured in test mode.|Oof, my only piece? Wait, I only have a king.|Even in test mode, luck fails.|How did you lose to a lone king?!|Checkmate test complete!"]
+  ];
+
+  // English ability descriptions shown beneath the speech bubble (natural, flavor-style)
+  const ABILITIES = {
+    'Kishibe': "He forces you to stay unpredictable — no repeating a blunder right away.",
+    'Makima': "She doesn't just take your pieces; she bends them to her side.",
+    'Judge Holden': "War never ends easily — beating him once won't be enough.",
+    'Cthulhu': "Your cavalry trembles and vanishes before the abyss.",
+    'Rasmus': "The neon static gets in your head and throws off your luck.",
+    'Freddy Fazbear': "Sometimes the animatronic refuses to wait for his turn.",
+    'Rudy': "Always prepared with a little extra backup guarding his flanks.",
+    'Rick Sanchez': "A glowing rift tears open the center of the board.",
+    'Joseph Joestar': "He feels lucky.",
+    'Christian G.': "Starts hyped on Pepsi Max, and gets very hungry if he falls behind.",
+    'Rori': "If she falls way behind, her cat leaps onto the table and swaps your sides!",
+    'test': "A harmless dummy for testing checkmates."
+  };
+
+  const PROVERBS = [
+    "At the gambling table, there are no fathers and sons. ~ Chinese Proverb",
+    "Nobody has ever bet enough on a winning horse. ~ American Proverb",
+    "Gamblers do not contribute to the public welfare. ~ Hebrew Proverb",
+    "I have denounced everything but wine. I have foresworn everything but gambling. ~ Persian Proverb",
+    "One hundred alcoholics are better than one gambler. ~ Tunisian Proverb",
+    "He who can persuade someone not to gamble has earned money for him. ~ Chinese Proverb"
+  ];
+
+  const PORTAL_SQUARES = new Set(['d4', 'e4', 'd5', 'e5']);
+  const isRick = () => !!bot && bot[0] === 'Rick Sanchez';
+
+  // Returns true if a move lands on or passes through Rick's center portal
+  function isBlockedByPortal(m) {
+    if (!isRick()) return false;
+    if (PORTAL_SQUARES.has(m.to) || PORTAL_SQUARES.has(m.from)) return true;
+    // Knights can jump, so only check path for sliding pieces & 2-square pawn pushes
+    if (m.piece === 'n') return false;
+    const fc = m.from.charCodeAt(0) - 97;
+    const fr = parseInt(m.from[1], 10);
+    const tc = m.to.charCodeAt(0) - 97;
+    const tr = parseInt(m.to[1], 10);
+    const dc = Math.sign(tc - fc);
+    const dr = Math.sign(tr - fr);
+    let c = fc + dc;
+    let r = fr + dr;
+    while (c !== tc || r !== tr) {
+      const sq = String.fromCharCode(97 + c) + r;
+      if (PORTAL_SQUARES.has(sq)) return true;
+      c += dc;
+      r += dr;
+    }
+    return false;
+  }
+
+  // Legal moves filtered by Rick's portal ability
+  function legalMovesFor(opts) {
+    return g.moves(opts).filter(m => !isBlockedByPortal(m));
+  }
+
+  // Joseph Joestar's 3 exact outfits
+  const JOSEPH_OUTFIT_NAMES = [
+    '1/3: Classic Scarf',
+    '2/3: Yellow Jacket',
+    '3/3: Crimson Red Jacket'
+  ];
+  let josephOutfitIdx = 0;
+
+  const JOSEPH_OUTFITS = [
+    `<svg viewBox="0 0 64 64" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <rect x="8" y="42" width="48" height="22" fill="#3f2147"/>
+      <rect x="14" y="40" width="36" height="24" fill="#572e63"/>
+      <rect x="16" y="40" width="8" height="20" fill="#6d3c7d"/>
+      <rect x="2" y="44" width="10" height="20" fill="#d9a57e"/>
+      <rect x="52" y="44" width="10" height="20" fill="#b88460"/>
+      <rect x="14" y="37" width="36" height="9" fill="#43783b"/>
+      <rect x="18" y="37" width="4" height="9" fill="#b8e876"/>
+      <rect x="26" y="37" width="4" height="9" fill="#b8e876"/>
+      <rect x="34" y="37" width="4" height="9" fill="#b8e876"/>
+      <rect x="42" y="37" width="4" height="9" fill="#b8e876"/>
+      <rect x="46" y="35" width="12" height="5" fill="#43783b"/>
+      <rect x="49" y="35" width="3" height="5" fill="#b8e876"/>
+      <rect x="25" y="33" width="14" height="6" fill="#c99570"/>
+      <rect x="27" y="34" width="10" height="4" fill="#d9a57e"/>
+      <rect x="21" y="15" width="22" height="17" fill="#f0c79e"/>
+      <rect x="23" y="31" width="18" height="3" fill="#e6b88d"/>
+      <rect x="26" y="34" width="12" height="2" fill="#d9a57e"/>
+      <rect x="28" y="36" width="8" height="1" fill="#bd8962"/>
+      <rect x="37" y="16" width="6" height="15" fill="#cfa078"/>
+      <rect x="22" y="16" width="7" height="12" fill="#fce0be"/>
+      <path fill="#5c381c" d="M16 14h32v5H16zM4 11h14v4H4zM10 6h16v6H10zM22 2h16v5H22zM36 4h14v6H36zM46 10h10v6H46zM46 16h7v6h-7z"/>
+      <path fill="#8a5828" d="M8 10h12v3H8zM14 6h14v4H14zM24 3h12v3H24zM38 6h10v4H38zM18 14h5v5h-5zM25 14h4v4h-4zM32 14h4v4h-4zM39 14h4v5h-4z"/>
+      <rect x="18" y="13" width="28" height="3" fill="#43783b"/>
+      <rect x="21" y="14" width="3" height="1" fill="#b8e876"/>
+      <rect x="27" y="14" width="3" height="1" fill="#b8e876"/>
+      <rect x="33" y="14" width="3" height="1" fill="#b8e876"/>
+      <rect x="39" y="14" width="3" height="1" fill="#b8e876"/>
+      <path fill="#1f1208" d="M21 18h6v2h-6zM26 19h4v2h-4zM34 19h4v2h-4zM37 18h6v2h-6z"/>
+      <rect x="23" y="21" width="6" height="3" fill="#fff"/>
+      <rect x="35" y="21" width="6" height="3" fill="#fff"/>
+      <rect x="25" y="21" width="3" height="3" fill="#1aa68f"/>
+      <rect x="36" y="21" width="3" height="3" fill="#1aa68f"/>
+      <rect x="26" y="22" width="1" height="1" fill="#111"/>
+      <rect x="37" y="22" width="1" height="1" fill="#111"/>
+      <rect x="31" y="22" width="2" height="6" fill="#cfa078"/>
+      <rect x="30" y="27" width="4" height="2" fill="#8f603e"/>
+      <rect x="28" y="30" width="8" height="1" fill="#8f5038"/>
+      <rect class="mouth" x="28" y="31" width="8" height="1" fill="#fff"/>
+      <rect x="29" y="32" width="6" height="1" fill="#8f5038"/>
+    </svg>`,
+
+    `<svg viewBox="0 0 64 64" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <rect x="7" y="40" width="50" height="24" fill="#d49b1e"/>
+      <rect x="7" y="40" width="18" height="24" fill="#f7c83b"/>
+      <rect x="39" y="40" width="18" height="24" fill="#bf8715"/>
+      <rect x="16" y="34" width="9" height="8" fill="#f7c83b"/>
+      <rect x="39" y="34" width="9" height="8" fill="#d49b1e"/>
+      <rect x="24" y="40" width="16" height="24" fill="#9cd9c4"/>
+      <rect x="26" y="40" width="8" height="24" fill="#b8ebd9"/>
+      <rect x="25" y="33" width="14" height="7" fill="#c99570"/>
+      <rect x="27" y="34" width="10" height="5" fill="#d9a57e"/>
+      <rect x="21" y="15" width="22" height="17" fill="#f0c79e"/>
+      <rect x="23" y="31" width="18" height="3" fill="#e6b88d"/>
+      <rect x="26" y="34" width="12" height="2" fill="#d9a57e"/>
+      <rect x="28" y="36" width="8" height="1" fill="#bd8962"/>
+      <rect x="37" y="16" width="6" height="15" fill="#cfa078"/>
+      <rect x="22" y="16" width="7" height="12" fill="#fce0be"/>
+      <path fill="#5c381c" d="M16 14h32v5H16zM4 11h14v4H4zM10 6h16v6H10zM22 2h16v5H22zM36 4h14v6H36zM46 10h10v6H46zM46 16h7v6h-7z"/>
+      <path fill="#8a5828" d="M8 10h12v3H8zM14 6h14v4H14zM24 3h12v3H24zM38 6h10v4H38zM18 14h5v5h-5zM25 14h4v4h-4zM32 14h4v4h-4zM39 14h4v5h-4z"/>
+      <rect x="17" y="12" width="30" height="3" fill="#59221d"/>
+      <rect x="20" y="9" width="9" height="6" fill="#7d4a3d"/>
+      <rect x="35" y="9" width="9" height="6" fill="#7d4a3d"/>
+      <rect x="22" y="11" width="6" height="3" fill="#3b6e7a"/>
+      <rect x="36" y="11" width="6" height="3" fill="#3b6e7a"/>
+      <rect x="22" y="11" width="3" height="2" fill="#a8e4f5"/>
+      <rect x="36" y="11" width="3" height="2" fill="#a8e4f5"/>
+      <path fill="#1f1208" d="M21 18h6v2h-6zM26 19h4v2h-4zM34 19h4v2h-4zM37 18h6v2h-6z"/>
+      <rect x="23" y="21" width="6" height="3" fill="#fff"/>
+      <rect x="35" y="21" width="6" height="3" fill="#fff"/>
+      <rect x="25" y="21" width="3" height="3" fill="#1aa68f"/>
+      <rect x="36" y="21" width="3" height="3" fill="#1aa68f"/>
+      <rect x="26" y="22" width="1" height="1" fill="#111"/>
+      <rect x="37" y="22" width="1" height="1" fill="#111"/>
+      <rect x="31" y="22" width="2" height="6" fill="#cfa078"/>
+      <rect x="30" y="27" width="4" height="2" fill="#8f603e"/>
+      <rect x="28" y="30" width="8" height="1" fill="#8f5038"/>
+      <rect class="mouth" x="28" y="31" width="8" height="1" fill="#fff"/>
+      <rect x="29" y="32" width="6" height="1" fill="#8f5038"/>
+    </svg>`,
+
+    `<svg viewBox="0 0 64 64" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="40" width="52" height="24" fill="#9c1421"/>
+      <rect x="6" y="40" width="19" height="24" fill="#c72233"/>
+      <rect x="39" y="40" width="19" height="24" fill="#7d0f1a"/>
+      <rect x="14" y="31" width="11" height="11" fill="#c72233"/>
+      <rect x="39" y="31" width="11" height="11" fill="#8f121f"/>
+      <rect x="38" y="34" width="12" height="3" fill="#594722"/>
+      <rect x="42" y="33" width="4" height="5" fill="#b89844"/>
+      <rect x="19" y="34" width="3" height="3" fill="#ffd23f"/>
+      <rect x="24" y="40" width="16" height="24" fill="#e8eff5"/>
+      <rect x="26" y="40" width="12" height="24" fill="#ffffff"/>
+      <rect x="29" y="40" width="6" height="4" fill="#5da7eb"/>
+      <rect x="30" y="44" width="4" height="20" fill="#7cc0ff"/>
+      <rect x="25" y="33" width="14" height="7" fill="#c99570"/>
+      <rect x="27" y="34" width="10" height="5" fill="#d9a57e"/>
+      <rect x="21" y="15" width="22" height="17" fill="#f0c79e"/>
+      <rect x="23" y="31" width="18" height="3" fill="#e6b88d"/>
+      <rect x="26" y="34" width="12" height="2" fill="#d9a57e"/>
+      <rect x="28" y="36" width="8" height="1" fill="#bd8962"/>
+      <rect x="37" y="16" width="6" height="15" fill="#cfa078"/>
+      <rect x="22" y="16" width="7" height="12" fill="#fce0be"/>
+      <path fill="#5c381c" d="M16 14h32v5H16zM4 11h14v4H4zM10 6h16v6H10zM22 2h16v5H22zM36 4h14v6H36zM46 10h10v6H46zM46 16h7v6h-7z"/>
+      <path fill="#8a5828" d="M8 10h12v3H8zM14 6h14v4H14zM24 3h12v3H24zM38 6h10v4H38zM18 14h5v5h-5zM25 14h4v4h-4zM32 14h4v4h-4zM39 14h4v5h-4z"/>
+      <path fill="#1f1208" d="M21 18h6v2h-6zM26 19h4v2h-4zM34 19h4v2h-4zM37 18h6v2h-6z"/>
+      <rect x="23" y="21" width="6" height="3" fill="#fff"/>
+      <rect x="35" y="21" width="6" height="3" fill="#fff"/>
+      <rect x="25" y="21" width="3" height="3" fill="#1aa68f"/>
+      <rect x="36" y="21" width="3" height="3" fill="#1aa68f"/>
+      <rect x="26" y="22" width="1" height="1" fill="#111"/>
+      <rect x="37" y="22" width="1" height="1" fill="#111"/>
+      <rect x="31" y="22" width="2" height="6" fill="#cfa078"/>
+      <rect x="30" y="27" width="4" height="2" fill="#8f603e"/>
+      <rect x="28" y="30" width="8" height="1" fill="#8f5038"/>
+      <rect class="mouth" x="28" y="31" width="8" height="1" fill="#fff"/>
+      <rect x="29" y="32" width="6" height="1" fill="#8f5038"/>
+    </svg>`
+  ];
+
+  // High-detail 64x64 3D-shaded crisp pixel-art SVG portraits
+  const PORTRAITS = {
+    'Kishibe': `<svg viewBox="0 0 64 64" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <rect width="64" height="64" fill="#17100c"/>
+      <rect x="0" y="0" width="64" height="46" fill="#241710"/>
+      <rect x="6" y="6" width="10" height="18" fill="#4f331c" opacity="0.5"/>
+      <rect x="48" y="6" width="10" height="18" fill="#4f331c" opacity="0.5"/>
+      <rect x="0" y="55" width="64" height="9" fill="#453326"/>
+      <rect x="0" y="54" width="64" height="2" fill="#70533e"/>
+      <rect x="7" y="38" width="50" height="17" fill="#1f1b19"/>
+      <rect x="10" y="37" width="18" height="18" fill="#332c29"/>
+      <rect x="36" y="37" width="18" height="18" fill="#141110"/>
+      <rect x="23" y="38" width="18" height="17" fill="#e8dfd3"/>
+      <rect x="29" y="39" width="6" height="16" fill="#141110"/>
+      <rect x="26" y="31" width="12" height="8" fill="#c7977d"/>
+      <rect x="18" y="21" width="3" height="7" fill="#d9ab91"/>
+      <rect x="43" y="21" width="3" height="7" fill="#bd8f75"/>
+      <rect x="20" y="14" width="24" height="19" fill="#e6be9f"/>
+      <rect x="22" y="32" width="20" height="2" fill="#d9ab8b"/>
+      <rect x="25" y="34" width="14" height="1" fill="#c7977d"/>
+      <rect x="37" y="15" width="7" height="17" fill="#cf9f82"/>
+      <rect x="21" y="15" width="8" height="15" fill="#f5d3b8"/>
+      <rect x="31" y="21" width="2" height="5" fill="#d9ab8b"/>
+      <rect x="30" y="26" width="4" height="2" fill="#c7977d"/>
+      <rect x="18" y="7" width="28" height="8" fill="#b3a688"/>
+      <rect x="17" y="10" width="30" height="5" fill="#998d73"/>
+      <rect x="31" y="9" width="2" height="5" fill="#6b614e"/>
+      <rect x="19" y="14" width="2" height="4" fill="#7d745f"/>
+      <rect x="43" y="14" width="2" height="4" fill="#69604d"/>
+      <rect x="44" y="25" width="2" height="2" fill="#d9e6f0"/>
+      <rect x="45" y="28" width="2" height="2" fill="#b8c7d4"/>
+      <rect x="22" y="18" width="7" height="2" fill="#6b5e4d"/>
+      <rect x="35" y="18" width="7" height="2" fill="#594e3f"/>
+      <rect x="23" y="20" width="6" height="3" fill="#fff"/>
+      <rect x="35" y="20" width="6" height="3" fill="#fff"/>
+      <rect x="23" y="20" width="6" height="1" fill="#8f6c56"/>
+      <rect x="35" y="20" width="6" height="1" fill="#8f6c56"/>
+      <rect x="25" y="21" width="2" height="2" fill="#2b211b"/>
+      <rect x="37" y="21" width="2" height="2" fill="#2b211b"/>
+      <rect x="24" y="30" width="16" height="3" fill="#b8937c" opacity="0.55"/>
+      <rect x="34" y="28" width="10" height="1" fill="#782c2c"/>
+      <rect x="35" y="27" width="1" height="3" fill="#4a1818"/>
+      <rect x="38" y="27" width="1" height="3" fill="#4a1818"/>
+      <rect x="41" y="27" width="1" height="3" fill="#4a1818"/>
+      <rect class="mouth" x="27" y="29" width="9" height="2" fill="#8f5044"/>
+      <rect x="28" y="29" width="7" height="1" fill="#a86457"/>
+      <rect x="48" y="40" width="11" height="14" fill="#9aa5ad"/>
+      <rect x="49" y="40" width="4" height="14" fill="#d9e6f0"/>
+      <rect x="51" y="37" width="5" height="3" fill="#67727a"/>
+      <rect x="44" y="44" width="6" height="8" fill="#e6be9f"/>
+    </svg>`,
+
+    'Makima': `<svg viewBox="0 0 64 64" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <rect width="64" height="64" fill="#2b0910"/>
+      <rect x="0" y="0" width="64" height="44" fill="#420f1a"/>
+      <rect x="4" y="5" width="9" height="19" fill="#6e1b2a" opacity="0.7"/>
+      <rect x="51" y="5" width="9" height="19" fill="#6e1b2a" opacity="0.7"/>
+      <rect x="0" y="55" width="64" height="9" fill="#4d141d"/>
+      <rect x="0" y="54" width="64" height="2" fill="#7a2433"/>
+      <rect x="19" y="8" width="26" height="18" fill="#9c2a2e"/>
+      <rect x="18" y="12" width="28" height="14" fill="#821f23"/>
+      <rect x="8" y="38" width="48" height="17" fill="#171418"/>
+      <rect x="11" y="38" width="13" height="17" fill="#29242b"/>
+      <rect x="40" y="38" width="13" height="17" fill="#120f12"/>
+      <rect x="23" y="37" width="18" height="18" fill="#f5efe9"/>
+      <rect x="26" y="37" width="12" height="18" fill="#ffffff"/>
+      <rect x="29" y="38" width="6" height="17" fill="#0e0c0f"/>
+      <rect x="27" y="30" width="10" height="8" fill="#e6b8a5"/>
+      <rect x="21" y="14" width="22" height="19" fill="#fce1d4"/>
+      <rect x="37" y="15" width="6" height="16" fill="#f0c9b6"/>
+      <rect x="22" y="15" width="6" height="14" fill="#fff0e8"/>
+      <rect x="23" y="25" width="4" height="2" fill="#f2a2a8"/>
+      <rect x="37" y="25" width="4" height="2" fill="#f2a2a8"/>
+      <rect x="19" y="7" width="26" height="7" fill="#d9534f"/>
+      <rect x="21" y="7" width="12" height="4" fill="#eb736e"/>
+      <rect x="19" y="13" width="3" height="18" fill="#d9534f"/>
+      <rect x="42" y="13" width="3" height="18" fill="#b83b39"/>
+      <rect x="22" y="13" width="3" height="5" fill="#d9534f"/>
+      <rect x="30" y="13" width="3" height="5" fill="#d9534f"/>
+      <rect x="38" y="13" width="3" height="5" fill="#c74440"/>
+      <rect x="42" y="30" width="4" height="4" fill="#c74440"/>
+      <rect x="42" y="34" width="4" height="4" fill="#a83232"/>
+      <rect x="42" y="38" width="4" height="4" fill="#d9534f"/>
+      <rect x="42" y="42" width="4" height="4" fill="#9c2a2e"/>
+      <rect x="42" y="46" width="4" height="4" fill="#c74440"/>
+      <rect x="23" y="20" width="7" height="2" fill="#1f1414"/>
+      <rect x="34" y="20" width="7" height="2" fill="#1f1414"/>
+      <rect x="24" y="21" width="5" height="4" fill="#ffd633"/>
+      <rect x="35" y="21" width="5" height="4" fill="#ffd633"/>
+      <rect x="25" y="22" width="3" height="2" fill="#8f2424"/>
+      <rect x="36" y="22" width="3" height="2" fill="#8f2424"/>
+      <rect class="mouth" x="28" y="29" width="8" height="2" fill="#9e363c"/>
+      <rect x="29" y="31" width="6" height="1" fill="#d46e74"/>
+      <rect x="22" y="47" width="20" height="7" fill="#fce1d4"/>
+      <rect x="24" y="46" width="16" height="4" fill="#f0c9b6"/>
+      <rect x="26" y="49" width="3" height="2" fill="#d9ab98"/>
+      <rect x="31" y="49" width="3" height="2" fill="#d9ab98"/>
+      <rect x="36" y="49" width="3" height="2" fill="#d9ab98"/>
+    </svg>`,
+
+    'Judge Holden': `<svg viewBox="0 0 64 64" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <rect width="64" height="64" fill="#4f1209"/>
+      <rect x="0" y="0" width="64" height="22" fill="#7d1f0d"/>
+      <rect x="0" y="22" width="64" height="16" fill="#c94b16"/>
+      <rect x="0" y="38" width="64" height="12" fill="#ed8c24"/>
+      <rect x="4" y="36" width="8" height="8" fill="#2e0d08"/>
+      <rect x="52" y="38" width="6" height="6" fill="#2e0d08"/>
+      <rect x="0" y="55" width="64" height="9" fill="#5c3312"/>
+      <rect x="0" y="54" width="64" height="2" fill="#8f511e"/>
+      <rect x="4" y="38" width="56" height="17" fill="#140f0c"/>
+      <rect x="20" y="38" width="24" height="17" fill="#1f1814"/>
+      <rect x="24" y="37" width="16" height="8" fill="#b8241d"/>
+      <rect x="26" y="38" width="12" height="5" fill="#e03a2f"/>
+      <rect x="17" y="16" width="30" height="22" fill="#f2e6da"/>
+      <rect x="39" y="16" width="8" height="21" fill="#d6c5b6"/>
+      <rect x="19" y="17" width="8" height="18" fill="#fff8f0"/>
+      <rect x="4" y="13" width="56" height="5" fill="#120e0b"/>
+      <rect x="16" y="3" width="32" height="11" fill="#1f1914"/>
+      <rect x="16" y="11" width="32" height="2" fill="#4f3b2d"/>
+      <rect x="24" y="23" width="5" height="3" fill="#ff3b3b"/>
+      <rect x="35" y="23" width="5" height="3" fill="#ff3b3b"/>
+      <rect x="26" y="24" width="2" height="2" fill="#2b0000"/>
+      <rect x="36" y="24" width="2" height="2" fill="#2b0000"/>
+      <rect class="mouth" x="21" y="30" width="22" height="6" fill="#24130f"/>
+      <rect x="22" y="31" width="20" height="4" fill="#ebd683"/>
+      <rect x="26" y="31" width="1" height="4" fill="#594712"/>
+      <rect x="31" y="31" width="1" height="4" fill="#594712"/>
+      <rect x="36" y="31" width="1" height="4" fill="#594712"/>
+      <rect x="8" y="49" width="14" height="6" fill="#f2e6da"/>
+      <rect x="42" y="49" width="14" height="6" fill="#d6c5b6"/>
+    </svg>`,
+
+    'Cthulhu': `<svg viewBox="0 0 64 64" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <rect width="64" height="64" fill="#061d1a"/>
+      <rect x="0" y="0" width="64" height="48" fill="#0d332d"/>
+      <rect x="4" y="10" width="56" height="24" fill="#174a42" opacity="0.5"/>
+      <rect x="0" y="55" width="64" height="9" fill="#0a403c"/>
+      <rect x="0" y="54" width="64" height="2" fill="#176e66"/>
+      <rect x="1" y="10" width="14" height="30" fill="#133d36"/>
+      <rect x="49" y="10" width="14" height="30" fill="#133d36"/>
+      <rect x="3" y="14" width="10" height="18" fill="#1f5c51"/>
+      <rect x="51" y="14" width="10" height="18" fill="#1f5c51"/>
+      <rect x="12" y="35" width="40" height="20" fill="#1b5448"/>
+      <rect x="14" y="36" width="12" height="16" fill="#2e7a65"/>
+      <rect x="38" y="36" width="12" height="16" fill="#16473d"/>
+      <rect x="8" y="47" width="10" height="8" fill="#378567"/>
+      <rect x="46" y="47" width="10" height="8" fill="#2b6b52"/>
+      <rect x="9" y="53" width="2" height="4" fill="#d9e8dc"/>
+      <rect x="14" y="53" width="2" height="4" fill="#d9e8dc"/>
+      <rect x="48" y="53" width="2" height="4" fill="#d9e8dc"/>
+      <rect x="53" y="53" width="2" height="4" fill="#d9e8dc"/>
+      <rect x="17" y="6" width="30" height="9" fill="#4ea381"/>
+      <rect x="14" y="12" width="36" height="20" fill="#378567"/>
+      <rect x="16" y="8" width="11" height="8" fill="#70cfa9"/>
+      <rect x="19" y="20" width="9" height="5" fill="#ff2e2e"/>
+      <rect x="36" y="20" width="9" height="5" fill="#ff2e2e"/>
+      <rect x="22" y="21" width="3" height="3" fill="#ffcf40"/>
+      <rect x="39" y="21" width="3" height="3" fill="#ffcf40"/>
+      <g class="tent">
+        <rect x="16" y="30" width="5" height="18" fill="#4ea381"/>
+        <rect x="14" y="44" width="5" height="10" fill="#70cfa9"/>
+        <rect x="24" y="30" width="5" height="22" fill="#62ba96"/>
+        <rect x="32" y="30" width="5" height="24" fill="#75cfa9"/>
+        <rect x="40" y="30" width="5" height="20" fill="#62ba96"/>
+        <rect x="45" y="42" width="5" height="10" fill="#4ea381"/>
+      </g>
+    </svg>`,
+
+    'Rasmus': `<svg viewBox="0 0 64 64" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <rect width="64" height="64" fill="#3d0937"/>
+      <rect x="0" y="0" width="64" height="44" fill="#611157"/>
+      <rect x="0" y="12" width="64" height="3" fill="#ff3eb5" opacity="0.7"/>
+      <rect x="0" y="30" width="64" height="2" fill="#3df2ff" opacity="0.6"/>
+      <rect x="0" y="55" width="64" height="9" fill="#7d145e"/>
+      <rect x="0" y="54" width="64" height="2" fill="#ff3eb5"/>
+      <rect x="7" y="39" width="50" height="16" fill="#e8dfd1"/>
+      <rect x="15" y="38" width="34" height="17" fill="#543123"/>
+      <rect x="24" y="38" width="16" height="17" fill="#d9cfc1"/>
+      <rect x="38" y="42" width="2" height="8" fill="#ffd23f"/>
+      <rect x="40" y="42" width="4" height="2" fill="#ffd23f"/>
+      <rect x="40" y="45" width="4" height="2" fill="#ffd23f"/>
+      <rect x="43" y="43" width="2" height="2" fill="#ffd23f"/>
+      <rect x="42" y="47" width="3" height="3" fill="#ffd23f"/>
+      <rect x="13" y="7" width="8" height="8" fill="#8f5b29"/>
+      <rect x="43" y="7" width="8" height="8" fill="#8f5b29"/>
+      <rect x="13" y="12" width="38" height="26" fill="#bf7b37"/>
+      <rect x="17" y="9" width="30" height="7" fill="#d9944e"/>
+      <rect x="16" y="17" width="13" height="13" fill="#4d5c32"/>
+      <rect x="35" y="17" width="13" height="13" fill="#4d5c32"/>
+      <rect x="18" y="19" width="9" height="9" fill="#ffe135"/>
+      <rect x="37" y="19" width="9" height="9" fill="#ffe135"/>
+      <rect x="21" y="22" width="3" height="3" fill="#111"/>
+      <rect x="40" y="22" width="3" height="3" fill="#111"/>
+      <rect class="mouth" x="29" y="27" width="6" height="8" fill="#3b3b3b"/>
+      <rect x="30" y="34" width="4" height="2" fill="#1f1f1f"/>
+    </svg>`,
+
+    'Freddy Fazbear': `<svg viewBox="0 0 64 64" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <rect width="64" height="64" fill="#1a0d06"/>
+      <rect x="0" y="0" width="64" height="44" fill="#2b170b"/>
+      <rect x="0" y="42" width="64" height="5" fill="#1a1a1a"/>
+      <rect x="0" y="42" width="8" height="5" fill="#e6e6e6"/>
+      <rect x="16" y="42" width="8" height="5" fill="#e6e6e6"/>
+      <rect x="32" y="42" width="8" height="5" fill="#e6e6e6"/>
+      <rect x="48" y="42" width="8" height="5" fill="#e6e6e6"/>
+      <rect x="0" y="55" width="64" height="9" fill="#362010"/>
+      <rect x="0" y="54" width="64" height="2" fill="#59361c"/>
+      <rect x="9" y="10" width="11" height="11" fill="#703e19"/>
+      <rect x="44" y="10" width="11" height="11" fill="#593012"/>
+      <rect x="12" y="13" width="5" height="5" fill="#3b1f0b"/>
+      <rect x="47" y="13" width="5" height="5" fill="#2e1808"/>
+      <rect x="9" y="38" width="46" height="17" fill="#7a441d"/>
+      <rect x="20" y="41" width="24" height="14" fill="#c79160"/>
+      <rect x="24" y="38" width="16" height="6" fill="#121212"/>
+      <rect x="29" y="38" width="6" height="6" fill="#292929"/>
+      <rect x="16" y="13" width="32" height="25" fill="#7a441d"/>
+      <rect x="17" y="14" width="10" height="22" fill="#945628"/>
+      <rect x="40" y="14" width="8" height="22" fill="#593012"/>
+      <rect x="23" y="2" width="18" height="9" fill="#1c1c1c"/>
+      <rect x="24" y="3" width="5" height="7" fill="#333333"/>
+      <rect x="16" y="11" width="32" height="3" fill="#0d0d0d"/>
+      <rect x="21" y="19" width="7" height="6" fill="#111"/>
+      <rect x="36" y="19" width="7" height="6" fill="#111"/>
+      <rect x="22" y="20" width="5" height="4" fill="#52b4ff"/>
+      <rect x="37" y="20" width="5" height="4" fill="#52b4ff"/>
+      <rect x="23" y="20" width="2" height="2" fill="#ffffff"/>
+      <rect x="38" y="20" width="2" height="2" fill="#ffffff"/>
+      <rect x="19" y="26" width="26" height="9" fill="#c79160"/>
+      <rect x="20" y="27" width="9" height="7" fill="#d9a675"/>
+      <rect x="27" y="26" width="10" height="3" fill="#111"/>
+      <rect x="21" y="30" width="2" height="2" fill="#593012"/>
+      <rect x="24" y="32" width="2" height="2" fill="#593012"/>
+      <rect x="39" y="30" width="2" height="2" fill="#593012"/>
+      <rect x="42" y="32" width="2" height="2" fill="#593012"/>
+      <rect class="mouth" x="20" y="35" width="24" height="4" fill="#170c06"/>
+      <rect x="23" y="35" width="4" height="3" fill="#f5f0e6"/>
+      <rect x="30" y="35" width="4" height="3" fill="#f5f0e6"/>
+      <rect x="37" y="35" width="4" height="3" fill="#f5f0e6"/>
+      <rect x="48" y="50" width="12" height="4" fill="#2b2b2b"/>
+      <rect x="46" y="49" width="5" height="6" fill="#8f989e"/>
+      <rect x="47" y="50" width="2" height="2" fill="#cdd6db"/>
+    </svg>`,
+
+    'Rudy': `<svg viewBox="0 0 64 64" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <rect width="64" height="64" fill="#10212b"/>
+      <rect x="0" y="0" width="64" height="44" fill="#17303d"/>
+      <rect x="2" y="12" width="17" height="34" fill="#262e36"/>
+      <rect x="3" y="13" width="15" height="16" fill="#36414c"/>
+      <rect x="5" y="19" width="4" height="3" fill="#47ff59"/>
+      <rect x="12" y="19" width="4" height="3" fill="#47ff59"/>
+      <rect x="45" y="12" width="17" height="34" fill="#1e252b"/>
+      <rect x="46" y="13" width="15" height="16" fill="#2f3942"/>
+      <rect x="48" y="19" width="4" height="3" fill="#47ff59"/>
+      <rect x="55" y="19" width="4" height="3" fill="#47ff59"/>
+      <rect x="0" y="55" width="64" height="9" fill="#183d4f"/>
+      <rect x="0" y="54" width="64" height="2" fill="#2b6480"/>
+      <rect x="15" y="38" width="34" height="17" fill="#2c3a47"/>
+      <rect x="16" y="38" width="10" height="17" fill="#3e5061"/>
+      <rect x="38" y="38" width="10" height="17" fill="#1f2933"/>
+      <rect x="25" y="37" width="14" height="18" fill="#e6edf2"/>
+      <rect x="29" y="38" width="6" height="17" fill="#c48a6a"/>
+      <rect x="27" y="30" width="10" height="8" fill="#d9a682"/>
+      <rect x="22" y="16" width="20" height="17" fill="#f0c3a0"/>
+      <rect x="36" y="16" width="6" height="16" fill="#d9a682"/>
+      <rect x="18" y="8" width="28" height="9" fill="#d9ab43"/>
+      <rect x="20" y="8" width="14" height="5" fill="#f5cc5d"/>
+      <rect x="19" y="15" width="4" height="16" fill="#c79734"/>
+      <rect x="41" y="15" width="4" height="16" fill="#b08328"/>
+      <rect x="24" y="28" width="16" height="6" fill="#c79734"/>
+      <rect x="27" y="32" width="10" height="2" fill="#b08328"/>
+      <rect x="25" y="21" width="4" height="3" fill="#fff"/>
+      <rect x="35" y="21" width="4" height="3" fill="#fff"/>
+      <rect x="26" y="22" width="2" height="2" fill="#2e8be8"/>
+      <rect x="36" y="22" width="2" height="2" fill="#2e8be8"/>
+      <rect class="mouth" x="28" y="29" width="8" height="2" fill="#6e3d28"/>
+    </svg>`,
+
+    'Rick Sanchez': `<svg viewBox="0 0 64 64" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <rect width="64" height="64" fill="#17142b"/>
+      <rect x="0" y="0" width="64" height="44" fill="#231e42"/>
+      <rect x="4" y="6" width="8" height="22" fill="#3a2f6b" opacity="0.6"/>
+      <rect x="52" y="6" width="8" height="22" fill="#3a2f6b" opacity="0.6"/>
+      <rect x="6" y="10" width="4" height="14" fill="#63f57d" opacity="0.35"/>
+      <rect x="0" y="55" width="64" height="9" fill="#2c2459"/>
+      <rect x="0" y="54" width="64" height="2" fill="#4f438f"/>
+      <path fill="#9bc7db" d="M30 2h4v7h7V5h3v7h7v3h-4v7h7v3h-6v8h4v3h-7v6H19v-6h-4v-3h4v-8h-6v-3h7v-7h-4v-3h7V5h3v4h7z"/>
+      <path fill="#bde4f5" d="M31 3h2v6h6V6h2v7h6v2h-5v7h6v2h-5v7H21v-7h-5v-2h6v-7h-5v-2h6V6h2v3h6z"/>
+      <path fill="#719ab0" d="M40 12h6v3h-4v6h6v2h-5v8h3v2h-4v5h-4v-8h2v-8h-1z"/>
+      <rect x="12" y="42" width="40" height="13" fill="#e6edf2"/>
+      <rect x="12" y="42" width="12" height="13" fill="#f7fbff"/>
+      <rect x="40" y="42" width="12" height="13" fill="#c4d3de"/>
+      <rect x="25" y="41" width="14" height="14" fill="#9cd9c4"/>
+      <rect x="27" y="41" width="8" height="14" fill="#b8ebd9"/>
+      <path fill="#b8c9d4" d="M23 42h2v13h-2zM39 42h2v13h-2zM18 44h2v4h2v2h-2v4h-1v-4h-2v-2h1zM44 44h2v4h1v2h-2v4h-1v-4h-2v-2h2z"/>
+      <rect x="27" y="38" width="10" height="5" fill="#d1cabd"/>
+      <rect x="29" y="39" width="6" height="4" fill="#e6e0d3"/>
+      <rect x="22" y="13" width="20" height="25" fill="#e6e0d3"/>
+      <rect x="24" y="11" width="16" height="3" fill="#e6e0d3"/>
+      <rect x="24" y="37" width="16" height="2" fill="#e6e0d3"/>
+      <rect x="22" y="14" width="6" height="22" fill="#f5f0e6"/>
+      <rect x="37" y="14" width="5" height="23" fill="#ccc6b8"/>
+      <rect x="19" y="26" width="3" height="5" fill="#e6e0d3"/>
+      <rect x="42" y="26" width="3" height="5" fill="#ccc6b8"/>
+      <rect x="27" y="14" width="10" height="1" fill="#b5afa0"/>
+      <rect x="25" y="16" width="14" height="1" fill="#b5afa0"/>
+      <rect x="23" y="18" width="18" height="3" fill="#7aa4ba"/>
+      <rect x="24" y="18" width="16" height="2" fill="#bde4f5"/>
+      <rect x="23" y="21" width="8" height="6" fill="#d1cabd"/>
+      <rect x="33" y="21" width="8" height="6" fill="#d1cabd"/>
+      <rect x="24" y="24" width="6" height="3" fill="#ffffff"/>
+      <rect x="34" y="24" width="6" height="3" fill="#ffffff"/>
+      <rect x="26" y="25" width="2" height="2" fill="#1f1e1c"/>
+      <rect x="36" y="25" width="2" height="2" fill="#1f1e1c"/>
+      <rect x="24" y="28" width="5" height="1" fill="#a8a296"/>
+      <rect x="35" y="28" width="5" height="1" fill="#a8a296"/>
+      <rect x="31" y="27" width="2" height="4" fill="#b5afa0"/>
+      <rect x="30" y="30" width="4" height="1" fill="#9c9688"/>
+      <rect class="mouth" x="25" y="33" width="14" height="2" fill="#787266"/>
+      <rect x="29" y="34" width="6" height="3" fill="#97d99c"/>
+      <rect x="30" y="34" width="4" height="2" fill="#c7f5cb"/>
+      <rect x="27" y="36" width="2" height="1" fill="#c7f5cb"/>
+      <rect x="35" y="36" width="2" height="1" fill="#c7f5cb"/>
+    </svg>`,
+
+    'Christian G.': `<svg viewBox="0 0 64 64" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <!-- Bright sky / blue aura backdrop -->
+      <rect width="64" height="64" fill="#102542"/>
+      <rect x="0" y="0" width="64" height="44" fill="#1d4478"/>
+      <rect x="6" y="8" width="52" height="28" fill="#3a7bd5" opacity="0.28"/>
+      <!-- Table -->
+      <rect x="0" y="55" width="64" height="9" fill="#1b3052"/>
+      <rect x="0" y="54" width="64" height="2" fill="#4f7fc4"/>
+      <!-- Wide round chubby dark jujutsu uniform -->
+      <rect x="4" y="36" width="56" height="19" fill="#151924"/>
+      <rect x="8" y="34" width="48" height="21" fill="#1e2433"/>
+      <rect x="16" y="34" width="32" height="6" fill="#2c354a"/>
+      <rect x="30" y="38" width="4" height="17" fill="#0d1017"/>
+      <!-- Head group (tilts back while drinking Pepsi Max) -->
+      <g class="gojo-head">
+        <!-- Double chin & round chubby face -->
+        <rect x="18" y="29" width="28" height="8" fill="#e6b89c"/>
+        <rect x="16" y="13" width="32" height="21" fill="#f7cfb5"/>
+        <rect x="14" y="20" width="36" height="12" fill="#f7cfb5"/>
+        <rect x="18" y="25" width="6" height="3" fill="#f2a2a8" opacity="0.7"/>
+        <rect x="40" y="25" width="6" height="3" fill="#f2a2a8" opacity="0.7"/>
+        <!-- Iconic white spiky Gojo hair -->
+        <rect x="13" y="4" width="38" height="12" fill="#eef6ff"/>
+        <rect x="10" y="8" width="44" height="7" fill="#d8e8fa"/>
+        <rect x="15" y="1" width="6" height="5" fill="#ffffff"/>
+        <rect x="25" y="0" width="8" height="5" fill="#ffffff"/>
+        <rect x="37" y="1" width="7" height="5" fill="#ffffff"/>
+        <rect x="44" y="5" width="8" height="5" fill="#eef6ff"/>
+        <rect x="12" y="12" width="6" height="4" fill="#c2d8f0"/>
+        <rect x="46" y="12" width="6" height="4" fill="#c2d8f0"/>
+        <!-- Black blindfold across eyes -->
+        <rect x="14" y="14" width="36" height="8" fill="#0c0e14"/>
+        <rect x="16" y="15" width="10" height="2" fill="#2a3142"/>
+        <!-- Happy wide grin / animated mouth -->
+        <rect class="mouth" x="25" y="27" width="14" height="4" fill="#6b2222"/>
+        <rect x="26" y="27" width="12" height="2" fill="#ffffff"/>
+      </g>
+      <!-- Hand holding a Pepsi Max can (lifts to mouth when drinking) -->
+      <g class="pepsi-hand">
+        <rect x="48" y="34" width="11" height="18" fill="#141824"/>
+        <rect x="48" y="33" width="11" height="2" fill="#cbd5e1"/>
+        <rect x="48" y="50" width="11" height="2" fill="#cbd5e1"/>
+        <rect x="50" y="39" width="7" height="7" fill="#1d4ed8"/>
+        <rect x="50" y="39" width="7" height="3" fill="#dc2626"/>
+        <rect x="50" y="42" width="7" height="1" fill="#ffffff"/>
+        <rect x="44" y="42" width="6" height="8" fill="#f7cfb5"/>
+      </g>
+    </svg>`,
+
+    'Rori': `<svg viewBox="0 0 64 64" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <!-- Clean soft background matching the reference -->
+      <rect width="64" height="64" fill="#f7f7f7"/>
+      <!-- Dark hair outline & back silhouette -->
+      <rect x="20" y="3" width="24" height="2" fill="#141010"/>
+      <rect x="17" y="5" width="30" height="3" fill="#141010"/>
+      <rect x="15" y="8" width="34" height="4" fill="#141010"/>
+      <rect x="13" y="12" width="38" height="28" fill="#141010"/>
+      <rect x="14" y="40" width="36" height="4" fill="#141010"/>
+      <!-- Dark brown hair fill -->
+      <rect x="21" y="5" width="22" height="3" fill="#3a302d"/>
+      <rect x="18" y="8" width="28" height="4" fill="#3a302d"/>
+      <rect x="15" y="12" width="34" height="27" fill="#342b28"/>
+      <rect x="16" y="39" width="32" height="3" fill="#2e2624"/>
+      <!-- Subtle center hair part & highlights -->
+      <rect x="31" y="5" width="2" height="7" fill="#211b19"/>
+      <rect x="21" y="9" width="6" height="2" fill="#4f433f"/>
+      <rect x="37" y="9" width="6" height="2" fill="#4f433f"/>
+      <!-- Pale face -->
+      <rect x="20" y="14" width="24" height="20" fill="#fff2f2"/>
+      <rect x="19" y="18" width="26" height="14" fill="#fff2f2"/>
+      <rect x="22" y="33" width="20" height="3" fill="#fff2f2"/>
+      <rect x="23" y="13" width="18" height="2" fill="#fff2f2"/>
+      <!-- Inner hair framing face -->
+      <rect x="18" y="13" width="3" height="21" fill="#342b28"/>
+      <rect x="43" y="13" width="3" height="21" fill="#342b28"/>
+      <rect x="20" y="13" width="2" height="4" fill="#342b28"/>
+      <rect x="42" y="13" width="2" height="4" fill="#342b28"/>
+      <!-- Single wispy center-right bang strand -->
+      <rect x="34" y="13" width="2" height="5" fill="#2e2624"/>
+      <rect x="33" y="18" width="2" height="2" fill="#2e2624"/>
+      <!-- White hairpin + pink heart clip on the left -->
+      <rect x="16" y="15" width="4" height="1" fill="#ffffff"/>
+      <rect x="16" y="17" width="4" height="1" fill="#ffffff"/>
+      <rect x="16" y="15" width="1" height="3" fill="#ffffff"/>
+      <rect x="19" y="14" width="3" height="1" fill="#f7a1b8"/>
+      <rect x="23" y="14" width="3" height="1" fill="#f7a1b8"/>
+      <rect x="18" y="15" width="8" height="2" fill="#f7a1b8"/>
+      <rect x="19" y="17" width="6" height="2" fill="#f58aa8"/>
+      <rect x="21" y="19" width="2" height="1" fill="#f27496"/>
+      <!-- Eyebrows -->
+      <rect x="21" y="21" width="6" height="1" fill="#4f3e3a"/>
+      <rect x="37" y="21" width="6" height="1" fill="#4f3e3a"/>
+      <!-- Big cute dark eyes with crisp white highlights -->
+      <rect x="21" y="23" width="7" height="7" fill="#1e1b22"/>
+      <rect x="36" y="23" width="7" height="7" fill="#1e1b22"/>
+      <rect x="22" y="24" width="5" height="5" fill="#2b2633"/>
+      <rect x="37" y="24" width="5" height="5" fill="#2b2633"/>
+      <rect x="22" y="24" width="2" height="2" fill="#ffffff"/>
+      <rect x="37" y="24" width="2" height="2" fill="#ffffff"/>
+      <rect x="25" y="28" width="1" height="1" fill="#dcd8e8"/>
+      <rect x="40" y="28" width="1" height="1" fill="#dcd8e8"/>
+      <!-- Rosy blush cheeks -->
+      <rect x="19" y="29" width="6" height="4" fill="#fcd3dc"/>
+      <rect x="39" y="29" width="6" height="4" fill="#fcd3dc"/>
+      <!-- Soft tiny smile -->
+      <rect class="mouth" x="30" y="32" width="4" height="1" fill="#d9a5ab"/>
+      <!-- Grey sweater dress outline & body -->
+      <rect x="21" y="36" width="22" height="16" fill="#9ea3a8"/>
+      <rect x="18" y="39" width="28" height="11" fill="#9ea3a8"/>
+      <rect x="22" y="37" width="20" height="14" fill="#bfc4c9"/>
+      <rect x="19" y="40" width="26" height="9" fill="#bfc4c9"/>
+      <!-- White collar & tiny bow -->
+      <rect x="24" y="36" width="16" height="2" fill="#ffffff"/>
+      <rect x="29" y="38" width="6" height="2" fill="#f0f0f0"/>
+      <rect x="31" y="37" width="2" height="2" fill="#ffffff"/>
+      <!-- Dress hem -->
+      <rect x="22" y="51" width="20" height="1" fill="#ffffff"/>
+      <!-- Legs, white socks & black shoes -->
+      <rect x="23" y="52" width="6" height="3" fill="#fff0f0"/>
+      <rect x="35" y="52" width="6" height="3" fill="#fff0f0"/>
+      <rect x="23" y="55" width="6" height="4" fill="#ffffff"/>
+      <rect x="35" y="55" width="6" height="4" fill="#ffffff"/>
+      <rect x="22" y="58" width="8" height="3" fill="#1b1b1d"/>
+      <rect x="34" y="58" width="8" height="3" fill="#1b1b1d"/>
+      <rect x="23" y="58" width="6" height="1" fill="#d9d9d9"/>
+      <rect x="35" y="58" width="6" height="1" fill="#d9d9d9"/>
+      <!-- Little grey cat with yellow eyes on the bottom right -->
+      <rect x="46" y="45" width="2" height="2" fill="#5e646b"/>
+      <rect x="47" y="44" width="1" height="1" fill="#5e646b"/>
+      <rect x="53" y="45" width="2" height="2" fill="#5e646b"/>
+      <rect x="53" y="44" width="1" height="1" fill="#5e646b"/>
+      <rect x="46" y="47" width="9" height="6" fill="#7d848d"/>
+      <rect x="47" y="46" width="7" height="1" fill="#7d848d"/>
+      <!-- Yellow eyes -->
+      <rect x="47" y="49" width="2" height="2" fill="#ffd93b"/>
+      <rect x="52" y="49" width="2" height="2" fill="#ffd93b"/>
+      <rect x="48" y="49" width="1" height="2" fill="#222222"/>
+      <rect x="53" y="49" width="1" height="2" fill="#222222"/>
+      <!-- Tiny nose -->
+      <rect x="50" y="51" width="1" height="1" fill="#f7a1b8"/>
+      <!-- Cat body & tail -->
+      <rect x="47" y="53" width="7" height="6" fill="#6b727a"/>
+      <rect x="48" y="54" width="5" height="4" fill="#8b929c"/>
+      <rect x="54" y="55" width="3" height="2" fill="#5e646b"/>
+      <rect x="56" y="52" width="2" height="4" fill="#5e646b"/>
+      <!-- Paws -->
+      <rect x="47" y="58" width="2" height="2" fill="#aeb5bf"/>
+      <rect x="52" y="58" width="2" height="2" fill="#aeb5bf"/>
+    </svg>`,
+
+    'test': `<svg viewBox="0 0 64 64" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <rect width="64" height="64" fill="#142024"/>
+      <rect x="0" y="0" width="64" height="44" fill="#1e2f36"/>
+      <rect x="0" y="55" width="64" height="9" fill="#293d45"/>
+      <rect x="0" y="54" width="64" height="2" fill="#456573"/>
+      <rect x="13" y="38" width="38" height="17" fill="#2b363b"/>
+      <rect x="19" y="38" width="5" height="17" fill="#f5c518"/>
+      <rect x="40" y="38" width="5" height="17" fill="#f5c518"/>
+      <rect x="19" y="10" width="26" height="26" fill="#f5c518"/>
+      <rect x="29" y="10" width="6" height="26" fill="#111"/>
+      <rect x="19" y="21" width="26" height="5" fill="#111"/>
+      <rect x="26" y="18" width="12" height="12" fill="#111"/>
+      <rect class="mouth" x="29" y="21" width="6" height="6" fill="#3df2ff"/>
+    </svg>`
+  };
+
+  // Game state
+  let g = new Chess();
+  let bot = null;
+  let playerColor = 'w';
+  let botColor = 'b';
+  let sel = null;
+  let lastMove = null; // { from, to }
+  let lockedMove = null; // { from, to } for Kishibe's ability
+  let gojoExtraMoves = 0; // Fat Gojo opening 3-move streak (100% luck)
+  let gojoRageUsed = false; // Fat Gojo -10 material rage eat trigger
+  let roriCatUsed = false; // Rori -15 material cat swap trigger
+  let roriStealTier = 0; // Tracks every 5 material points captured by the player against Rori
+  let roriCapturedPoints = 0; // Total material points captured from Rori by the player
+  let kishibeQueenTaken = false; // Keeps Kishibe's chat bubble locked until match end
+  let devUnlocked = false;
+  let devDeleteMode = false;
+  let busy = false;
+  let over = false;
+  let runId = 0;
+  let hush = null;
+
+  // Audio state
+  let ac = null;
+  let out = null;
+  let mute = false;
+  let step = 0;
+
+  const isBot = c => !!bot && c === botColor;
+  const getUsername = () => ($('username')?.value || '').trim();
+  const nm = c => {
+    if (isBot(c)) return bot[0];
+    const u = getUsername();
+    if (u && (!bot || c === playerColor)) return u;
+    return c === 'w' ? 'White' : 'Black';
+  };
+  const say = t => { $('msg').textContent = t; };
+  const turn = () => nm(g.turn()) + ' to move' + (g.in_check() ? ', in check!' : '.');
+  // Populate opponent selector (with "Play a friend" at the end)
+  const modeEl = $('mode');
+  function rebuildModeOptions() {
+    const prev = modeEl.value;
+    const isDev = getUsername() === 'kyzodev99';
+    modeEl.innerHTML = '';
+    B.forEach((b, i) => {
+      if (b[0] === 'test' && !isDev) return;
+      modeEl.add(new Option(b[0], String(i)));
+    });
+    modeEl.add(new Option('Play a friend', ''));
+    if (prev && [...modeEl.options].some(o => o.value === prev)) {
+      modeEl.value = prev;
+    } else {
+      modeEl.value = bot ? String(B.indexOf(bot)) : '';
+      if (modeEl.value === '-1') modeEl.value = '';
+    }
+  }
+  rebuildModeOptions();
+  modeEl.value = '';
+  bot = null;
+
+  // Audio engine
+  function tone(f, d, type = 'square', v = 0.08, to = null) {
+    if (!ac || mute) return;
+    try {
+      const o = ac.createOscillator();
+      const a = ac.createGain();
+      const t = ac.currentTime;
+      o.type = type;
+      o.frequency.setValueAtTime(f, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
+      a.gain.setValueAtTime(v, t);
+      a.gain.exponentialRampToValueAtTime(0.001, t + d);
+      o.connect(a).connect(out);
+      o.start(t);
+      o.stop(t + d);
+    } catch (e) {}
+  }
+
+  function audio() {
+    if (ac) {
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
+      return;
+    }
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      ac = new Ctx();
+      out = ac.createGain();
+      out.gain.value = mute ? 0 : 1;
+      out.connect(ac.destination);
+      const ch = [
+        [174.6, 220, 261.6, 329.6],
+        [164.8, 196, 246.9, 293.7],
+        [146.8, 174.6, 220, 261.6],
+        [130.8, 164.8, 196, 246.9]
+      ];
+      setInterval(() => {
+        if (mute || !ac || ac.state !== 'running') return;
+        const n = step++;
+        const c = ch[(n >> 3) % 4];
+        const i = n % 8;
+        if (i === 0) {
+          c.forEach(f => tone(f, 3.2, 'sine', 0.03));
+          tone(c[0] / 2, 2.2, 'sine', 0.08);
+        }
+        if (i === 2 || i === 5 || i === 7) tone(c[(n * 3) % 4] * 2, 0.9, 'triangle', 0.02);
+      }, 450);
+    } catch (e) {}
+  }
+
+  function boom() {
+    tone(200, 0.9, 'sawtooth', 0.35, 25);
+    tone(90, 1.1, 'square', 0.28, 20);
+    tone(1200, 0.35, 'square', 0.1, 60);
+  }
+
+  // Avatar & Joseph outfit selector
+  function avatar() {
+    $('chat').hidden = !bot;
+    const isJoseph = bot && bot[0] === 'Joseph Joestar';
+    $('outfitBtn').hidden = !isJoseph;
+    const abEl = $('ability');
+    if (abEl) {
+      abEl.hidden = !bot;
+      abEl.textContent = bot ? (ABILITIES[bot[0]] || '') : '';
+    }
+    if (!bot) return;
+    if (isJoseph) $('outfitBtn').textContent = 'Outfit: ' + JOSEPH_OUTFIT_NAMES[josephOutfitIdx];
+
+    const wrap = $('svgWrap');
+    wrap.hidden = false;
+    wrap.innerHTML = isJoseph
+      ? JOSEPH_OUTFITS[josephOutfitIdx]
+      : (PORTRAITS[bot[0]] || PORTRAITS['test']);
+  }
+
+  $('outfitBtn').onclick = () => {
+    josephOutfitIdx = (josephOutfitIdx + 1) % JOSEPH_OUTFITS.length;
+    avatar();
+  };
+
+  function quip(idx) {
+    avatar();
+    if (!bot) return;
+    if (bot[0] === 'Kishibe' && kishibeQueenTaken) {
+      $('q').textContent = "Kishibe: YOU'RE FULL OF SHIT";
+      $('av').classList.add('talk');
+      clearTimeout(hush);
+      hush = setTimeout(() => $('av').classList.remove('talk'), 900);
+      return;
+    }
+    const lines = bot[5].split('|');
+    const t = lines[idx] || lines[0];
+    $('q').textContent = bot[0] + ': ' + t;
+    $('av').classList.add('talk');
+    clearTimeout(hush);
+    hush = setTimeout(() => $('av').classList.remove('talk'), 700 + t.length * 42);
+  }
+
+  function theme() {
+    ['--l', '--d', '--t'].forEach((v, i) => {
+      if (bot) document.documentElement.style.setProperty(v, bot[i + 1]);
+      else document.documentElement.style.removeProperty(v);
+    });
+    if (bot) quip(0);
+    else avatar();
+  }
+
+  // FX helpers
+  function burst(x, y, n) {
+    if (calm() || !bot) return;
+    const parts = bot[4].split(' ');
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const r = 0.4 + Math.random() * 0.8;
+      const dx = Math.cos(a) * 220 * r;
+      const dy = Math.sin(a) * 180 * r;
+      const p = document.createElement('div');
+      p.className = 'p';
+      p.textContent = parts[i % parts.length];
+      p.style.left = x + 'px';
+      p.style.top = y + 'px';
+      document.body.appendChild(p);
+      p.animate([
+        { opacity: 1, transform: 'scale(1)' },
+        { opacity: 1, transform: `translate(${dx * 0.7}px, ${dy * 0.5}px) scale(1.6)` },
+        { opacity: 0, transform: `translate(${dx}px, ${dy}px) rotate(${r * 360}deg) scale(0.8)` }
+      ], { duration: 900 + Math.random() * 600 }).onfinish = () => p.remove();
+    }
+  }
+
+  function explode(sq, glyph) {
+    boom();
+    const el = document.querySelector(`[data-s="${sq}"]`);
+    if (!el || calm()) return;
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    document.body.classList.add('shake');
+    setTimeout(() => document.body.classList.remove('shake'), 550);
+    $('fl').animate([{ opacity: 0.8 }, { opacity: 0 }], 360);
+    if (bot) burst(x, y, 22);
+    for (let i = 0; i < 24; i++) {
+      const p = document.createElement('div');
+      p.className = 'p';
+      p.textContent = i ? ['💥', '🔥', '✨', '🪙'][i % 4] : glyph + '\uFE0E';
+      p.style.left = (x - 14) + 'px';
+      p.style.top = (y - 16) + 'px';
+      document.body.appendChild(p);
+      const a = Math.random() * Math.PI * 2;
+      const d = i ? 60 + Math.random() * 190 : 0;
+      p.animate([
+        { transform: 'scale(1)', opacity: 1 },
+        { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d + 40}px) rotate(${Math.random() * 720}deg) scale(${i ? 1.4 : 4.5})`, opacity: 0 }
+      ], { duration: 850 + Math.random() * 450, easing: 'cubic-bezier(.1,.7,.3,1)' }).onfinish = () => p.remove();
+    }
+  }
+
+  function failFx(sq, label = '✖ ROLLED 4!') {
+    if (calm()) return;
+    const q = document.querySelector(`[data-s="${sq}"]`);
+    if (q) {
+      q.animate([{ background: '#e0243a' }, { background: '#e0243a', offset: 0.7 }, {}], 1000);
+      q.firstChild?.animate([
+        { transform: 'translateZ(6px) rotateX(-34deg) scale(1.22)' },
+        { transform: 'translateZ(6px) rotateX(-34deg) translateX(-10px) rotate(-25deg)' },
+        { transform: 'translateZ(6px) rotateX(-34deg) translateX(10px) rotate(25deg)' },
+        { transform: 'translateZ(6px) rotateX(-34deg) scale(1.22)' }
+      ], 900);
+    }
+    const e = document.createElement('div');
+    e.className = 'ban';
+    e.style.color = '#ff4a5c';
+    e.textContent = label;
+    document.body.appendChild(e);
+    e.animate([
+      { transform: 'scale(3) rotate(-18deg)', opacity: 0 },
+      { transform: 'scale(1) rotate(-5deg)', opacity: 1, offset: 0.25 },
+      { transform: 'rotate(-5deg)', opacity: 1, offset: 0.8 },
+      { transform: 'translateY(60px) rotate(8deg)', opacity: 0 }
+    ], 1200).onfinish = () => e.remove();
+  }
+
+  function finale(winnerColor) {
+    if (!bot) return;
+    const botWon = winnerColor === botColor;
+    const my = runId;
+    quip(botWon ? 4 : 5);
+    const e = document.createElement('div');
+    e.className = 'ban';
+    e.textContent = `${bot[4].split(' ')[0]} ${bot[0]} ${botWon ? 'wins!' : 'loses!'}`;
+    document.body.appendChild(e);
+    setTimeout(() => e.remove(), 3800);
+    if (calm()) return;
+    [0, 500, 1000].forEach(t => setTimeout(() => {
+      if (my === runId) burst(window.innerWidth / 2, window.innerHeight * (botWon ? 0.6 : 0.25), 26);
+    }, t));
+  }
+
+  // Modal helpers
+  function show(html) {
+    $('box').innerHTML = html;
+    $('o').style.display = 'grid';
+  }
+  function hide() { $('o').style.display = 'none'; }
+  function ask(html, btns) {
+    return new Promise(res => {
+      show(html + '<div style="margin-top:10px"></div>');
+      const row = $('box').lastElementChild;
+      btns.forEach((label, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = label;
+        b.onclick = () => res(i);
+        row.appendChild(b);
+      });
+    });
+  }
+
+  // 3D CSS-Grid Pip Die
+  const PIP_MAP = {
+    1: ['p-c'],
+    2: ['p-tl', 'p-br'],
+    3: ['p-tl', 'p-c', 'p-br'],
+    4: ['p-tl', 'p-tr', 'p-bl', 'p-br'],
+    5: ['p-tl', 'p-tr', 'p-c', 'p-bl', 'p-br'],
+    6: ['p-tl', 'p-tr', 'p-ml', 'p-mr', 'p-bl', 'p-br']
+  };
+  function dieHTML(val, cls = '') {
+    const pips = (PIP_MAP[val] || []).map(p => `<span class="pip ${p}"></span>`).join('');
+    return `<div class="die ${cls}">${pips}</div>`;
+  }
+
+  // Smooth piece sliding animation using a floating clone
+  async function animatePieceMove(fromSq, toSq, pieceObj) {
+    if (calm() || !pieceObj) return;
+    const fromEl = document.querySelector(`[data-s="${fromSq}"]`);
+    const toEl = document.querySelector(`[data-s="${toSq}"]`);
+    if (!fromEl || !toEl) return;
+
+    const r1 = fromEl.getBoundingClientRect();
+    const r2 = toEl.getBoundingClientRect();
+    const origSpan = fromEl.querySelector('span');
+    if (origSpan) origSpan.style.opacity = '0';
+
+    const clone = document.createElement('div');
+    clone.className = `moving-piece ${pieceObj.color === 'w' ? 'w' : 'k'}`;
+    clone.textContent = G[pieceObj.type] + '\uFE0E';
+    clone.style.left = r1.left + 'px';
+    clone.style.top = r1.top + 'px';
+    clone.style.width = r1.width + 'px';
+    clone.style.height = r1.height + 'px';
+    clone.style.fontSize = window.getComputedStyle(fromEl).fontSize;
+    clone.style.transform = 'translate(0px, 0px) scale(1.18)';
+    document.body.appendChild(clone);
+
+    const dx = (r2.left + r2.width / 2) - (r1.left + r1.width / 2);
+    const dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
+
+    clone.getBoundingClientRect();
+    clone.style.transform = `translate(${dx}px, ${dy}px) scale(1.18)`;
+    await wait(290);
+    clone.remove();
+    if (origSpan) origSpan.style.opacity = '';
+  }
+
+  // Render board with last-move highlight, portal squares, and coordinate labels
+  function draw() {
+    const board = g.board();
+    const moves = sel ? legalMovesFor({ square: sel, verbose: true }) : [];
+    const targets = new Map(moves.map(m => [m.to, m]));
+    const flipped = bot && playerColor === 'b';
+    const bEl = $('b');
+    bEl.innerHTML = '';
+
+    for (let vr = 0; vr < 8; vr++) {
+      for (let vc = 0; vc < 8; vc++) {
+        const r = flipped ? 7 - vr : vr;
+        const c = flipped ? 7 - vc : vc;
+        const p = board[r][c];
+        const fileChar = 'abcdefgh'[c];
+        const rankNum = 8 - r;
+        const sq = fileChar + rankNum;
+        const mv = targets.get(sq);
+        const isCap = !!mv && (mv.flags.includes('c') || mv.flags.includes('e'));
+        const isLastFrom = lastMove && lastMove.from === sq;
+        const isLastTo = lastMove && lastMove.to === sq;
+        const isPortal = isRick() && PORTAL_SQUARES.has(sq);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 's'
+          + ((r + c) % 2 ? ' d' : '')
+          + (isPortal ? ' portal' : '')
+          + (isLastFrom ? ' last-from' : '')
+          + (isLastTo ? ' last-to' : '')
+          + (sq === sel ? ' sel' : '')
+          + (mv ? (isCap ? ' cap' : ' to') : '');
+        btn.dataset.s = sq;
+        btn.setAttribute('aria-label', sq + (p ? ' ' + nm(p.color) + ' ' + p.type : ''));
+        let inner = '';
+        if (vc === 0) inner += `<i class="coord-r">${rankNum}</i>`;
+        if (vr === 7) inner += `<i class="coord-f">${fileChar}</i>`;
+        if (p) inner += `<span class="${p.color === 'w' ? 'w' : 'k'}">${G[p.type]}\uFE0E</span>`;
+        btn.innerHTML = inner;
+        bEl.appendChild(btn);
+      }
+    }
+    updateMaterialBar();
+  }
+
+  function updateMaterialBar() {
+    const el = $('matBar');
+    if (!el) return;
+    const V = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+    let wSum = 0;
+    let bSum = 0;
+    const board = g.board();
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const p = board[r][c];
+        if (!p) continue;
+        if (p.color === 'w') wSum += V[p.type];
+        else bSum += V[p.type];
+      }
+    }
+    const leftLabel = bot ? nm(playerColor) : 'White';
+    const rightLabel = bot ? nm(botColor) : 'Black';
+    const leftSum = bot ? (playerColor === 'w' ? wSum : bSum) : wSum;
+    const rightSum = bot ? (botColor === 'w' ? wSum : bSum) : bSum;
+    const diff = leftSum - rightSum;
+    const diffClass = diff > 0 ? 'adv pos' : (diff < 0 ? 'adv neg' : 'adv');
+    const diffText = diff === 0 ? 'EVEN' : `${diff > 0 ? '+' : ''}${diff}`;
+    el.innerHTML = `${leftLabel}: <b>${leftSum}</b> vs ${rightLabel}: <b>${rightSum}</b> <span class="${diffClass}">${diffText}</span>`;
+  }
+
+  $('b').addEventListener('click', e => {
+    const cell = e.target.closest('.s');
+    if (!cell || !cell.dataset.s) return;
+    onSquareClick(cell.dataset.s);
+  });
+
+  function passTurn() {
+    const f = g.fen().split(' ');
+    f[1] = f[1] === 'w' ? 'b' : 'w';
+    f[3] = '-';
+    g.load(f.join(' '));
+  }
+
+  // Start-of-game color coin flip (faster: 4 * 90ms)
+  async function flipStartColor(my) {
+    const pick = await ask('<h2>Choose your side</h2><p>Heads or Tails for White (moves first)</p>', ['Heads', 'Tails']);
+    if (my !== runId) return false;
+    show('<h2>Flipping for color…</h2><div class="coin spin">?</div>');
+    for (let i = 0; i < 4; i++) {
+      tone(800 + i * 110, 0.06, 'triangle', 0.16);
+      await wait(90);
+      if (my !== runId) return false;
+    }
+    const res = Math.random() < 0.5 ? 0 : 1;
+    const won = res === pick;
+    playerColor = won ? 'w' : 'b';
+    botColor = won ? 'b' : 'w';
+    await ask(
+      `<h2>${won ? 'You are WHITE!' : 'You are BLACK!'}</h2><div class="coin">${res ? 'Tails' : 'Heads'}</div><p>${won ? 'You move first.' : bot[0] + ' moves first.'}</p>`,
+      ['Play!']
+    );
+    return my === runId;
+  }
+
+  // Pre-move 3D die roll (faster: 4 * 75ms, rolling a 4 fails)
+  // For the opponent (bot), roll silently in the background with no modal.
+  async function rollMoveDie(col, my) {
+    if (isBot(col)) {
+      let roll = 1 + (Math.random() * 6 | 0);
+      if (bot[0] === 'Joseph Joestar' && roll === 4) roll = 6;
+      if (bot[0] === 'Christian G.' && gojoExtraMoves > 0) return true;
+      return roll !== 4;
+    }
+
+    // Secret 5005 unlock: never roll a 4 when username is 5005
+    if (getUsername() === '5005') return true;
+
+    show(`<h2>${nm(col)} rolls to move…</h2><div class="dice-row">${dieHTML(1, 'roll')}</div><p>Rolling a <b>4</b> fails the move!</p>`);
+    const dieEl = $('box').querySelector('.die');
+    for (let i = 0; i < 4; i++) {
+      const f = 1 + (Math.random() * 6 | 0);
+      if (dieEl) dieEl.innerHTML = (PIP_MAP[f] || []).map(p => `<span class="pip ${p}"></span>`).join('');
+      tone(320 + Math.random() * 480, 0.05, 'triangle', 0.12);
+      await wait(75);
+      if (my !== runId) return true;
+    }
+    const roll = 1 + (Math.random() * 6 | 0);
+    const failed = roll === 4;
+    await ask(
+      `<h2>${nm(col)} rolled a ${roll}${failed ? ' — FAILED!' : '!'}</h2><div class="dice-row">${dieHTML(roll, failed ? 'fail' : '')}</div>`,
+      ['Continue']
+    );
+    return !failed;
+  }
+
+  // Capture coin flip (faster: 4 * 90ms)
+  async function coinCapture(col, my) {
+    const who = nm(col);
+    const call = isBot(col) ? (Math.random() * 2 | 0) : await ask(`<h2>${who}: call the coin to capture</h2>`, ['Heads', 'Tails']);
+    if (my !== runId) return false;
+    show('<h2>Flipping…</h2><div class="coin spin">?</div>');
+    for (let i = 0; i < 4; i++) {
+      tone(900 + i * 120, 0.06, 'triangle', 0.15);
+      await wait(90);
+      if (my !== runId) return false;
+    }
+    const r = (isBot(col) && (bot[0] === 'Joseph Joestar' || (bot[0] === 'Christian G.' && gojoExtraMoves > 0))) ? call : (Math.random() < 0.5 ? 0 : 1);
+    const ok = r === call;
+    await ask(
+      `<h2>${who} called ${call ? 'Tails' : 'Heads'} — ${ok ? 'Captured!' : 'Missed!'}</h2><div class="coin">${r ? 'Tails' : 'Heads'}</div>`,
+      ['Continue']
+    );
+    return ok;
+  }
+
+  // Checkmate Duels
+  const drawCard = () => {
+    const v = 1 + (Math.random() * 13 | 0);
+    return {
+      t: ['A', 2, 3, 4, 5, 6, 7, 8, 9, 10, 'J', 'Q', 'K'][v - 1] + '♠♥♦♣'[Math.random() * 4 | 0],
+      v: Math.min(v, 10)
+    };
+  };
+  const handSum = h => {
+    let s = h.reduce((a, c) => a + c.v, 0);
+    if (s <= 11 && h.some(c => c.v === 1)) s += 10;
+    return s;
+  };
+  const cardsHTML = h => h.map(c => `<span class="card">${c.t}</span>`).join('') + ` <b>${handSum(h)}</b>`;
+
+  async function bjHand(col, note, target, my) {
+    const h = [drawCard(), drawCard()];
+    if (isBot(col)) {
+      while (handSum(h) < 21 && (target ? (handSum(h) < target || (handSum(h) === target && target < 17)) : handSum(h) < 17)) {
+        h.push(drawCard());
+      }
+    } else {
+      while (handSum(h) < 21) {
+        const a = await ask(`<h2>Blackjack: ${nm(col)}</h2>${note}<p>${cardsHTML(h)}</p>`, ['Hit', 'Stand']);
+        if (my !== runId) return null;
+        if (a === 1) break;
+        h.push(drawCard());
+        tone(600, 0.1, 'triangle', 0.15);
+      }
+    }
+    return h;
+  }
+
+  // Deal the bot's Blackjack hand one card at a time while keeping the other hand visible
+  async function revealBotBjHand(att, def, botIsAtt, otherHand, target, my) {
+    const h = [];
+    const botCol = botIsAtt ? att : def;
+    const otherCol = botIsAtt ? def : att;
+
+    const render = (statusText) => {
+      const aHand = botIsAtt ? h : otherHand;
+      const dHand = botIsAtt ? otherHand : h;
+      show(`
+        <h2>${statusText}</h2>
+        <div class="compare-row">
+          <div class="compare-side">
+            <div class="compare-label">${nm(att)}</div>
+            <div>${aHand && aHand.length ? cardsHTML(aHand) : '<span style="opacity:.6">Waiting…</span>'}</div>
+          </div>
+          <div class="compare-side">
+            <div class="compare-label">${nm(def)}</div>
+            <div>${dHand && dHand.length ? cardsHTML(dHand) : '<span style="opacity:.6">Waiting…</span>'}</div>
+          </div>
+        </div>
+      `);
+    };
+
+    const drawOne = async () => {
+      h.push(drawCard());
+      tone(600, 0.09, 'triangle', 0.14);
+      render(`${nm(botCol)} is drawing…`);
+      await wait(460);
+      return my === runId;
+    };
+
+    if (!(await drawOne())) return null;
+    if (!(await drawOne())) return null;
+    while (handSum(h) < 21 && (target ? (handSum(h) < target || (handSum(h) === target && target < 17)) : handSum(h) < 17)) {
+      if (!(await drawOne())) return null;
+    }
+    return h;
+  }
+
+  // Simultaneous side-by-side Blackjack reveal with sequential card dealing for the bot
+  async function duelBlackjack(att, def, my) {
+    for (;;) {
+      let a;
+      if (isBot(att)) {
+        a = await revealBotBjHand(att, def, true, null, 0, my);
+      } else {
+        a = await bjHand(att, '<p>Win to deliver checkmate!</p>', 0, my);
+      }
+      if (!a || my !== runId) return false;
+      const x = handSum(a);
+
+      let d;
+      if (isBot(def)) {
+        d = await revealBotBjHand(att, def, false, a, x > 21 ? 0 : x, my);
+      } else {
+        d = await bjHand(def, `<p>${nm(att)} finished with <b>${x}</b>${x > 21 ? ' (BUST!)' : ''}.</p>`, x > 21 ? 0 : x, my);
+      }
+      if (!d || my !== runId) return false;
+      const y = handSum(d);
+
+      let resultTitle = 'Tie!';
+      let attWins = null;
+      if (x > 21 && y > 21) { resultTitle = 'Both Bust — Tie!'; attWins = null; }
+      else if (x > 21) { resultTitle = `${nm(att)} busts — ${nm(def)} wins!`; attWins = false; }
+      else if (y > 21) { resultTitle = `${nm(def)} busts — ${nm(att)} wins!`; attWins = true; }
+      else if (x !== y) { attWins = x > y; resultTitle = `${attWins ? nm(att) : nm(def)} wins Blackjack!`; }
+      else { resultTitle = `Tie at ${x}! Play again`; }
+
+      const revealHTML = `
+        <h2>${resultTitle}</h2>
+        <div class="compare-row">
+          <div class="compare-side ${attWins === true ? 'winner' : ''}">
+            <div class="compare-label">${nm(att)}${x > 21 ? ' (BUST)' : ''}</div>
+            <div>${cardsHTML(a)}</div>
+          </div>
+          <div class="compare-side ${attWins === false ? 'winner' : ''}">
+            <div class="compare-label">${nm(def)}${y > 21 ? ' (BUST)' : ''}</div>
+            <div>${cardsHTML(d)}</div>
+          </div>
+        </div>
+      `;
+
+      if (attWins === null) {
+        await ask(revealHTML, ['Deal again']);
+        if (my !== runId) return false;
+        continue;
+      }
+      await ask(revealHTML, ['Continue']);
+      return attWins;
+    }
+  }
+
+  async function duelRPS(att, def, my) {
+    const opts = ['Piatră 🪨', 'Hârtie 📄', 'Foarfecă ✂️'];
+    for (;;) {
+      const p1 = isBot(att) ? (Math.random() * 3 | 0) : await ask(`<h2>Piatră / Hârtie / Foarfecă: ${nm(att)}</h2>`, opts);
+      if (my !== runId) return false;
+      const p2 = isBot(def) ? (Math.random() * 3 | 0) : await ask(`<h2>Piatră / Hârtie / Foarfecă: ${nm(def)}</h2>`, opts);
+      if (my !== runId) return false;
+      if (p1 === p2) {
+        await ask(`<h2>Tie! Both picked ${opts[p1]}</h2>`, ['Again']);
+        if (my !== runId) return false;
+        continue;
+      }
+      const attWins = (p1 === 0 && p2 === 2) || (p1 === 1 && p2 === 0) || (p1 === 2 && p2 === 1);
+      await ask(
+        `<h2>${nm(att)}: ${opts[p1]} vs ${nm(def)}: ${opts[p2]}</h2><p><b>${attWins ? nm(att) : nm(def)} wins!</b></p>`,
+        ['Continue']
+      );
+      return attWins;
+    }
+  }
+
+  // Faster Barbut roll (4 * 75ms) that shows ALL 4 dice simultaneously at the end
+  async function duelBarbut(att, def, my) {
+    for (;;) {
+      show(`
+        <h2>Barbut: Rolling all 4 dice…</h2>
+        <div class="compare-row">
+          <div class="compare-side">
+            <div class="compare-label">${nm(att)}</div>
+            <div class="dice-row">${dieHTML(1, 'roll')}${dieHTML(1, 'roll')}</div>
+          </div>
+          <div class="compare-side">
+            <div class="compare-label">${nm(def)}</div>
+            <div class="dice-row">${dieHTML(1, 'roll')}${dieHTML(1, 'roll')}</div>
+          </div>
+        </div>
+      `);
+      const els = $('box').querySelectorAll('.die');
+      for (let i = 0; i < 4; i++) {
+        els.forEach(el => {
+          const f = 1 + (Math.random() * 6 | 0);
+          el.innerHTML = (PIP_MAP[f] || []).map(p => `<span class="pip ${p}"></span>`).join('');
+        });
+        tone(350 + Math.random() * 500, 0.05, 'triangle', 0.14);
+        await wait(75);
+        if (my !== runId) return false;
+      }
+
+      const a1 = 1 + (Math.random() * 6 | 0);
+      const a2 = 1 + (Math.random() * 6 | 0);
+      const d1 = 1 + (Math.random() * 6 | 0);
+      const d2 = 1 + (Math.random() * 6 | 0);
+      const sumA = a1 + a2;
+      const sumD = d1 + d2;
+      const attWins = sumA === sumD ? null : sumA > sumD;
+
+      const revealHTML = `
+        <h2>${attWins === null ? `Tie at ${sumA}! Roll again` : `${attWins ? nm(att) : nm(def)} wins Barbut!`}</h2>
+        <div class="compare-row">
+          <div class="compare-side ${attWins === true ? 'winner' : ''}">
+            <div class="compare-label">${nm(att)}</div>
+            <div class="dice-row">${dieHTML(a1)}${dieHTML(a2)}</div>
+            <div><b>${a1} + ${a2} = ${sumA}</b></div>
+          </div>
+          <div class="compare-side ${attWins === false ? 'winner' : ''}">
+            <div class="compare-label">${nm(def)}</div>
+            <div class="dice-row">${dieHTML(d1)}${dieHTML(d2)}</div>
+            <div><b>${d1} + ${d2} = ${sumD}</b></div>
+          </div>
+        </div>
+      `;
+
+      if (attWins === null) {
+        await ask(revealHTML, ['Roll again']);
+        if (my !== runId) return false;
+        continue;
+      }
+      await ask(revealHTML, ['Continue']);
+      return attWins;
+    }
+  }
+
+  async function checkmateDuel(att, my) {
+    const def = att === 'w' ? 'b' : 'w';
+    const choice = await ask(
+      `<h2>Checkmate! Choose your duel</h2><p>${nm(att)} vs ${nm(def)}</p>`,
+      ['Blackjack 🃏', 'Piatră/Hârtie/Foarfecă ✊', 'Barbut (4 Dice) 🎲']
+    );
+    if (my !== runId) return false;
+    const runDuel = () => {
+      if (choice === 0) return duelBlackjack(att, def, my);
+      if (choice === 1) return duelRPS(att, def, my);
+      return duelBarbut(att, def, my);
+    };
+
+    const firstWin = await runDuel();
+    if (!firstWin || my !== runId) return false;
+
+    // Judge Holden ability: player must beat him twice in a row in the same duel
+    if (isBot(def) && bot[0] === 'Judge Holden') {
+      await ask(
+        `<h2>Judge Holden refuses to fall!</h2><p>Win <b>1 more time in a row</b> to checkmate!</p>`,
+        ['Next round']
+      );
+      if (my !== runId) return false;
+      return runDuel();
+    }
+    return true;
+  }
+
+  // Gameplay loop
+  async function onSquareClick(sq) {
+    // Dev Console: șterge piesa direct cu click (nu și regii)
+    if (devUnlocked && devDeleteMode) {
+      const target = g.get(sq);
+      if (target && target.type !== 'k') {
+        g.remove(sq);
+        if (sel === sq) sel = null;
+        draw();
+        if ($('devMsg')) $('devMsg').textContent = `Deleted ${sq}!`;
+        tone(240, 0.08, 'sawtooth', 0.12, 120);
+      } else if ($('devMsg')) {
+        $('devMsg').textContent = target ? "Can't delete King!" : `Empty: ${sq}`;
+      }
+      return;
+    }
+
+    if (busy || over || isBot(g.turn())) return;
+    audio();
+    const p = g.get(sq);
+    if (p && p.color === g.turn()) {
+      sel = sq;
+      return draw();
+    }
+    const mv = sel && legalMovesFor({ square: sel, verbose: true }).find(m => m.to === sq && (!m.promotion || m.promotion === 'q'));
+    if (mv) {
+      // Kishibe ability: cannot repeat the exact failed move until after a turn that doesn't fail (except checkmate)
+      if (bot && bot[0] === 'Kishibe' && lockedMove && mv.from === lockedMove.from && mv.to === lockedMove.to) {
+        g.move({ from: mv.from, to: mv.to, promotion: 'q' });
+        const isMate = g.in_checkmate();
+        g.undo();
+        if (!isMate) {
+          say("Kishibe's ability: You can't repeat that failed move yet!");
+          return;
+        }
+      }
+      playMove(mv);
+    }
+  }
+
+  function robot() {
+    if (over || !isBot(g.turn())) return;
+    const my = runId;
+    const V = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+    say(bot[0] + ' is thinking…');
+    setTimeout(() => {
+      if (my !== runId || over) return;
+      const moves = legalMovesFor({ verbose: true });
+      if (!moves.length) return;
+      let best = moves[0];
+      let top = -1e9;
+      for (const m of moves) {
+        let s = Math.random() + (m.captured ? V[m.captured] * 2 : 0);
+        g.move(m.san);
+        if (g.in_checkmate()) s += 100;
+        else {
+          if (g.in_check()) s += 0.5;
+          if (g.moves({ verbose: true }).some(x => x.to === m.to)) s -= V[m.piece] * 1.5;
+        }
+        g.undo();
+        if (s > top) { top = s; best = m; }
+      }
+      playMove(best);
+    }, 650);
+  }
+
+  async function playMove(m) {
+    busy = true;
+    const my = runId;
+    const c = g.turn();
+    const inChk = g.in_check();
+    const before = g.fen();
+    const movingPiece = g.get(m.from);
+    sel = null;
+    draw();
+
+    let failReason = '';
+    if (!inChk) {
+      const movedOk = await rollMoveDie(c, my);
+      if (my !== runId) return;
+      if (!movedOk) {
+        failReason = isBot(c) ? `${nm(c)} failed the move!` : 'Rolled a 4 — move failed!';
+      } else if (!isBot(c) && bot && bot[0] === 'Rasmus' && Math.random() < 0.15) {
+        // Rasmus ability: extra 15% chance the player's move fails
+        failReason = "Rasmus jammed your move (15%)!";
+      } else if (m.captured) {
+        const capOk = await coinCapture(c, my);
+        if (my !== runId) return;
+        if (!capOk) failReason = 'Coin flip lost the capture!';
+      }
+      hide();
+    }
+
+    if (failReason) {
+      // Kishibe ability: lock the player's failed move until a successful turn
+      if (!isBot(c) && bot && bot[0] === 'Kishibe') {
+        lockedMove = { from: m.from, to: m.to };
+      }
+      tone(220, 0.55, 'sawtooth', 0.22, 70);
+      if (isBot(c)) quip(3);
+      passTurn();
+      draw();
+      const isRollFail = failReason.startsWith('Rolled') || failReason.endsWith('failed the move!') || failReason.includes('Rasmus');
+      const bannerText = isRollFail
+        ? (failReason.includes('Rasmus') ? '✖ RASMUS JAMMED!' : (isBot(c) ? `✖ ${nm(c).toUpperCase()} FAILED!` : '✖ ROLLED 4!'))
+        : '✖ MISSED CAPTURE!';
+      failFx(m.from, bannerText);
+      const failMsg = `${failReason} ${turn()}`;
+      say(failMsg);
+      busy = false;
+      return robot();
+    }
+
+    // Clear Kishibe's lock after a player turn that does not fail
+    if (!isBot(c) && bot && bot[0] === 'Kishibe') {
+      lockedMove = null;
+    }
+
+    // Makima ability: instead of capturing, convert the victim into her pawn while keeping attacker on m.from
+    if (m.captured && isBot(c) && bot[0] === 'Makima') {
+      const at = m.flags.includes('e') ? m.to[0] + m.from[1] : m.to;
+      g.remove(at);
+      g.put({ type: 'p', color: botColor }, m.to);
+      lastMove = { from: m.from, to: m.to };
+      passTurn();
+      quip(1);
+      draw();
+      const convEl = document.querySelector(`[data-s="${m.to}"]`);
+      if (convEl) convEl.classList.add('converted');
+      tone(420, 0.25, 'triangle', 0.22, 760);
+      say("Converted into Makima's pawn! " + turn());
+      busy = false;
+      return robot();
+    }
+
+    // Smooth sliding animation before applying move to board
+    await animatePieceMove(m.from, m.to, movingPiece);
+    if (my !== runId) return;
+
+    g.move({ from: m.from, to: m.to, promotion: 'q' });
+    lastMove = { from: m.from, to: m.to };
+
+    if (g.in_checkmate()) {
+      draw();
+      const wonDuel = await checkmateDuel(c, my);
+      if (my !== runId) return;
+      hide();
+      if (!wonDuel) {
+        g.load(before);
+        if (!inChk) passTurn();
+        draw();
+        say('Checkmate blocked in the duel! ' + turn());
+        busy = false;
+        return robot();
+      }
+    }
+
+    const at = m.flags.includes('e') ? m.to[0] + m.from[1] : m.to;
+    if (m.captured) {
+      if (bot && bot[0] === 'Rori' && !isBot(c)) {
+        const capVals = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+        roriCapturedPoints += capVals[m.captured] || 0;
+      }
+      if (m.captured === 'q' && !isBot(c) && bot && bot[0] === 'Kishibe') {
+        kishibeQueenTaken = true;
+        $('q').textContent = "Kishibe: YOU'RE FULL OF SHIT";
+        const kBan = document.createElement('div');
+        kBan.className = 'ban';
+        kBan.style.color = '#ff4a5c';
+        kBan.textContent = "YOU'RE FULL OF SHIT";
+        document.body.appendChild(kBan);
+        setTimeout(() => kBan.remove(), 2200);
+      }
+      quip(isBot(c) ? 1 : 2);
+      explode(at, G[m.captured]);
+    } else {
+      tone(500, 0.12, 'triangle', 0.22);
+    }
+
+    draw();
+    if (g.in_checkmate()) {
+      over = true;
+      explode(m.to, '👑');
+      say('Checkmate! ' + nm(c) + ' wins.');
+      finale(c);
+    } else if (g.in_stalemate() || g.insufficient_material() || g.in_threefold_repetition()) {
+      over = true;
+      say('Draw.');
+    } else {
+      say(turn());
+    }
+
+    // Christian G. rage trigger if behind by 10+ material
+    if (bot && bot[0] === 'Christian G.' && !gojoRageUsed && !over) {
+      await checkGojoRage(my);
+      if (my !== runId) return;
+    }
+
+    // Rori's cat trigger if behind by 15+ material
+    if (bot && bot[0] === 'Rori' && !roriCatUsed && !over) {
+      await checkRoriCat(my);
+      if (my !== runId) return;
+    }
+
+    busy = false;
+    robot();
+  }
+
+  function materialDiff() {
+    const V = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+    let botSum = 0;
+    let playerSum = 0;
+    const board = g.board();
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const p = board[r][c];
+        if (!p) continue;
+        if (p.color === botColor) botSum += V[p.type];
+        else playerSum += V[p.type];
+      }
+    }
+    return botSum - playerSum;
+  }
+
+  async function playPepsiMaxAnim(my) {
+    const av = $('av');
+    say('Christian G. is chugging Pepsi Max! 🥤');
+    av.classList.add('gojo-drinking');
+    tone(220, 0.16, 'sine', 0.18, 360);
+    await wait(320);
+    if (my !== runId) { av.classList.remove('gojo-drinking'); return; }
+    tone(260, 0.18, 'sine', 0.18, 420);
+    await wait(380);
+    if (my !== runId) { av.classList.remove('gojo-drinking'); return; }
+    tone(300, 0.22, 'sine', 0.2, 480);
+    await wait(550);
+    av.classList.remove('gojo-drinking');
+  }
+
+  // Fat Gojo rage animation: full animated SVG arm reaches from his shoulder, grabs each piece, and pulls it into his mouth
+  async function checkGojoRage(my) {
+    if (materialDiff() > -10) return;
+    gojoRageUsed = true;
+    const eatCount = Math.random() < 0.6 ? 3 : 5;
+    const targets = [];
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const p = g.board()[r][c];
+        if (p && p.color === playerColor && p.type !== 'k') {
+          targets.push({ sq: 'abcdefgh'[c] + (8 - r), type: p.type });
+        }
+      }
+    }
+    // Shuffle targets randomly
+    for (let i = targets.length - 1; i > 0; i--) {
+      const j = (Math.random() * (i + 1)) | 0;
+      [targets[i], targets[j]] = [targets[j], targets[i]];
+    }
+    const eaten = targets.slice(0, eatCount);
+    if (!eaten.length) return;
+
+    const av = $('av');
+    quip(1);
+    say(`Christian G. is ANGRY (-10 material)! Eating ${eaten.length} of your pieces! 😋`);
+    await wait(350);
+    if (my !== runId) return;
+
+    const avRect = av.getBoundingClientRect();
+    const shoulderX = avRect.left + avRect.width * 0.72;
+    const shoulderY = avRect.top + avRect.height * 0.72;
+    const mouthX = avRect.left + avRect.width * 0.50;
+    const mouthY = avRect.top + avRect.height * 0.46;
+
+    for (const t of eaten) {
+      if (my !== runId) return;
+      const sqEl = document.querySelector(`[data-s="${t.sq}"]`);
+      if (sqEl && !calm()) {
+        const r = sqEl.getBoundingClientRect();
+        const sqX = r.left + r.width / 2;
+        const sqY = r.top + r.height / 2;
+
+        av.classList.remove('gojo-chewing');
+        av.classList.add('gojo-open-mouth');
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const overlay = document.createElementNS(svgNS, 'svg');
+        overlay.setAttribute('class', 'gojo-arm-svg');
+
+        const sleeve = document.createElementNS(svgNS, 'line');
+        sleeve.setAttribute('stroke', '#151924');
+        sleeve.setAttribute('stroke-width', '28');
+        sleeve.setAttribute('stroke-linecap', 'round');
+
+        const armOutline = document.createElementNS(svgNS, 'line');
+        armOutline.setAttribute('stroke', '#c99779');
+        armOutline.setAttribute('stroke-width', '20');
+        armOutline.setAttribute('stroke-linecap', 'round');
+
+        const armSkin = document.createElementNS(svgNS, 'line');
+        armSkin.setAttribute('stroke', '#f7cfb5');
+        armSkin.setAttribute('stroke-width', '14');
+        armSkin.setAttribute('stroke-linecap', 'round');
+
+        const handGroup = document.createElementNS(svgNS, 'g');
+        const palm = document.createElementNS(svgNS, 'circle');
+        palm.setAttribute('r', '18');
+        palm.setAttribute('fill', '#f7cfb5');
+        palm.setAttribute('stroke', '#c99779');
+        palm.setAttribute('stroke-width', '4');
+
+        const fingers = [];
+        for (let f = -1; f <= 1; f++) {
+          const finger = document.createElementNS(svgNS, 'rect');
+          finger.setAttribute('x', String(f * 10 - 4));
+          finger.setAttribute('y', '-28');
+          finger.setAttribute('width', '8');
+          finger.setAttribute('height', '16');
+          finger.setAttribute('rx', '4');
+          finger.setAttribute('fill', '#f7cfb5');
+          finger.setAttribute('stroke', '#c99779');
+          finger.setAttribute('stroke-width', '2');
+          fingers.push(finger);
+          handGroup.appendChild(finger);
+        }
+        handGroup.appendChild(palm);
+
+        const pieceText = document.createElementNS(svgNS, 'text');
+        pieceText.setAttribute('text-anchor', 'middle');
+        pieceText.setAttribute('dominant-baseline', 'central');
+        pieceText.setAttribute('font-size', '34');
+        pieceText.setAttribute('fill', playerColor === 'w' ? '#fff7df' : '#1f2428');
+        pieceText.setAttribute('stroke', '#000');
+        pieceText.setAttribute('stroke-width', '1');
+        pieceText.textContent = '';
+
+        overlay.appendChild(sleeve);
+        overlay.appendChild(armOutline);
+        overlay.appendChild(armSkin);
+        overlay.appendChild(handGroup);
+        overlay.appendChild(pieceText);
+        document.body.appendChild(overlay);
+
+        const setArmPose = (hx, hy, closed) => {
+          [sleeve, armOutline, armSkin].forEach(line => {
+            line.setAttribute('x1', String(shoulderX));
+            line.setAttribute('y1', String(shoulderY));
+            line.setAttribute('x2', String(hx));
+            line.setAttribute('y2', String(hy));
+          });
+          handGroup.setAttribute('transform', `translate(${hx}, ${hy})`);
+          fingers.forEach(finger => {
+            finger.setAttribute('y', closed ? '-16' : '-28');
+            finger.setAttribute('height', closed ? '10' : '16');
+          });
+          pieceText.setAttribute('x', String(hx));
+          pieceText.setAttribute('y', String(hy - 4));
+        };
+
+        const animateArm = (fromX, fromY, toX, toY, duration, closed) => new Promise(resolve => {
+          const start = performance.now();
+          const step = now => {
+            const p = Math.min(1, (now - start) / duration);
+            const ease = 1 - Math.pow(1 - p, 3);
+            setArmPose(fromX + (toX - fromX) * ease, fromY + (toY - fromY) * ease, closed);
+            if (p < 1 && my === runId) requestAnimationFrame(step);
+            else resolve();
+          };
+          requestAnimationFrame(step);
+        });
+
+        // Reach arm out from shoulder to the target piece
+        await animateArm(mouthX, mouthY, sqX, sqY, 270, false);
+        if (my !== runId) { overlay.remove(); return; }
+
+        // Close fingers around the chess piece and remove it from the board
+        pieceText.textContent = G[t.type] + '\uFE0E';
+        g.remove(t.sq);
+        draw();
+        setArmPose(sqX, sqY, true);
+        tone(180, 0.14, 'sawtooth', 0.22, 90);
+        await wait(90);
+
+        // Pull the arm & grabbed piece directly into Fat Gojo's mouth
+        await animateArm(sqX, sqY, mouthX, mouthY, 310, true);
+        overlay.remove();
+        av.classList.remove('gojo-open-mouth');
+        av.classList.add('gojo-chewing');
+        tone(140, 0.12, 'square', 0.16, 90);
+        await wait(240);
+        av.classList.remove('gojo-chewing');
+      } else {
+        g.remove(t.sq);
+        draw();
+        await wait(120);
+      }
+    }
+    av.classList.remove('gojo-open-mouth', 'gojo-chewing');
+    say(`Christian G. ate ${eaten.length} of your pieces! ${turn()}`);
+  }
+
+  // Rori ability: when behind by 15+ material, her grey cat with yellow eyes rolls across the entire table and swaps both sides
+  // Reusable larger cat paw steal animation for Rori
+  async function roriPawSteal(targets, my, msgPrefix = "Rori's cat is stealing your pieces!") {
+    if (!targets.length) return;
+    const av = $('av');
+    const avRect = av.getBoundingClientRect();
+    const catX = avRect.left + avRect.width * 0.80;
+    const catY = avRect.top + avRect.height * 0.82;
+    say(`${msgPrefix} 🐱`);
+    tone(520, 0.14, 'triangle', 0.2, 780);
+
+    for (const t of targets) {
+      if (my !== runId) return;
+      const sqEl = document.querySelector(`[data-s="${t.sq}"]`);
+      if (sqEl && !calm()) {
+        const r = sqEl.getBoundingClientRect();
+        const sqX = r.left + r.width / 2;
+        const sqY = r.top + r.height / 2;
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const overlay = document.createElementNS(svgNS, 'svg');
+        overlay.setAttribute('class', 'gojo-arm-svg');
+
+        const armOutline = document.createElementNS(svgNS, 'line');
+        armOutline.setAttribute('stroke', '#4e545c');
+        armOutline.setAttribute('stroke-width', '34');
+        armOutline.setAttribute('stroke-linecap', 'round');
+
+        const armFur = document.createElementNS(svgNS, 'line');
+        armFur.setAttribute('stroke', '#7d848d');
+        armFur.setAttribute('stroke-width', '26');
+        armFur.setAttribute('stroke-linecap', 'round');
+
+        const pawGroup = document.createElementNS(svgNS, 'g');
+        const pawPad = document.createElementNS(svgNS, 'circle');
+        pawPad.setAttribute('r', '28');
+        pawPad.setAttribute('fill', '#aeb5bf');
+        pawPad.setAttribute('stroke', '#4e545c');
+        pawPad.setAttribute('stroke-width', '4');
+
+        const pinkCenter = document.createElementNS(svgNS, 'circle');
+        pinkCenter.setAttribute('r', '11');
+        pinkCenter.setAttribute('cy', '5');
+        pinkCenter.setAttribute('fill', '#f7a1b8');
+
+        const claws = [];
+        for (let f = -1; f <= 1; f++) {
+          const toe = document.createElementNS(svgNS, 'ellipse');
+          toe.setAttribute('cx', String(f * 16));
+          toe.setAttribute('cy', '-22');
+          toe.setAttribute('rx', '6.5');
+          toe.setAttribute('ry', '10');
+          toe.setAttribute('fill', '#f7a1b8');
+          toe.setAttribute('stroke', '#4e545c');
+          toe.setAttribute('stroke-width', '2');
+          claws.push(toe);
+          pawGroup.appendChild(toe);
+        }
+        pawGroup.appendChild(pawPad);
+        pawGroup.appendChild(pinkCenter);
+
+        const pieceText = document.createElementNS(svgNS, 'text');
+        pieceText.setAttribute('text-anchor', 'middle');
+        pieceText.setAttribute('dominant-baseline', 'central');
+        pieceText.setAttribute('font-size', '42');
+        pieceText.setAttribute('fill', playerColor === 'w' ? '#fff7df' : '#1f2428');
+        pieceText.setAttribute('stroke', '#000');
+        pieceText.setAttribute('stroke-width', '1');
+        pieceText.textContent = '';
+
+        overlay.appendChild(armOutline);
+        overlay.appendChild(armFur);
+        overlay.appendChild(pawGroup);
+        overlay.appendChild(pieceText);
+        document.body.appendChild(overlay);
+
+        const setPawPose = (hx, hy, closed) => {
+          [armOutline, armFur].forEach(line => {
+            line.setAttribute('x1', String(catX));
+            line.setAttribute('y1', String(catY));
+            line.setAttribute('x2', String(hx));
+            line.setAttribute('y2', String(hy));
+          });
+          pawGroup.setAttribute('transform', `translate(${hx}, ${hy})`);
+          claws.forEach(toe => {
+            toe.setAttribute('cy', closed ? '-13' : '-24');
+          });
+          pieceText.setAttribute('x', String(hx));
+          pieceText.setAttribute('y', String(hy - 5));
+        };
+
+        const animatePaw = (fromX, fromY, toX, toY, duration, closed) => new Promise(resolve => {
+          const start = performance.now();
+          const step = now => {
+            const p = Math.min(1, (now - start) / duration);
+            const ease = 1 - Math.pow(1 - p, 3);
+            setPawPose(fromX + (toX - fromX) * ease, fromY + (toY - fromY) * ease, closed);
+            if (p < 1 && my === runId) requestAnimationFrame(step);
+            else resolve();
+          };
+          requestAnimationFrame(step);
+        });
+
+        await animatePaw(catX, catY, sqX, sqY, 250, false);
+        if (my !== runId) { overlay.remove(); return; }
+
+        pieceText.textContent = G[t.type] + '\uFE0E';
+        g.remove(t.sq);
+        draw();
+        setPawPose(sqX, sqY, true);
+        tone(620, 0.1, 'triangle', 0.18, 920);
+        await wait(85);
+
+        await animatePaw(sqX, sqY, catX, catY, 280, true);
+        overlay.remove();
+      } else {
+        g.remove(t.sq);
+        draw();
+        await wait(120);
+      }
+    }
+    const labels = targets.map(t => `${G[t.type]}(${t.sq})`).join(' ');
+    say(`Rori's cat stole ${labels}! 🐱`);
+    await wait(650);
+  }
+
+  async function checkRoriCat(my) {
+    // Every 5 material points captured by the player, Rori's cat steals 2 pawns OR 1 piece worth 3 points (knight/bishop)
+    const tier = Math.floor(roriCapturedPoints / 5);
+    if (tier > roriStealTier) {
+      roriStealTier = tier;
+      const pawns = [];
+      const minors = [];
+      const boardNow = g.board();
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = boardNow[r][c];
+          if (p && p.color === playerColor) {
+            const sq = 'abcdefgh'[c] + (8 - r);
+            if (p.type === 'p') pawns.push({ sq, type: 'p' });
+            else if (p.type === 'n' || p.type === 'b') minors.push({ sq, type: p.type });
+          }
+        }
+      }
+      const shuffle = arr => {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = (Math.random() * (i + 1)) | 0;
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      };
+      shuffle(pawns);
+      shuffle(minors);
+      const pickMinors = (Math.random() < 0.5 && minors.length > 0) || pawns.length === 0;
+      const stolen = pickMinors ? minors.slice(0, 1) : pawns.slice(0, 2);
+      if (stolen.length) {
+        quip(3);
+        await roriPawSteal(stolen, my, `You captured ${roriCapturedPoints} material! Rori's cat strikes!`);
+        if (my !== runId) return;
+      }
+    }
+
+    if (roriCatUsed || materialDiff() > -15) return;
+    roriCatUsed = true;
+    quip(3);
+    say("Rori's grey cat is rolling across the table! Swapping sides! 🐱");
+
+    if (!calm()) {
+      const cat = document.createElement('div');
+      cat.className = 'cat-jump';
+      cat.innerHTML = `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+        <rect x="2" y="1" width="2" height="2" fill="#5e646b"/>
+        <rect x="3" y="0" width="1" height="1" fill="#5e646b"/>
+        <rect x="9" y="1" width="2" height="2" fill="#5e646b"/>
+        <rect x="9" y="0" width="1" height="1" fill="#5e646b"/>
+        <rect x="2" y="3" width="9" height="6" fill="#7d848d"/>
+        <rect x="3" y="2" width="7" height="1" fill="#7d848d"/>
+        <rect x="3" y="5" width="2" height="2" fill="#ffd93b"/>
+        <rect x="8" y="5" width="2" height="2" fill="#ffd93b"/>
+        <rect x="4" y="5" width="1" height="2" fill="#222222"/>
+        <rect x="9" y="5" width="1" height="2" fill="#222222"/>
+        <rect x="6" y="7" width="1" height="1" fill="#f7a1b8"/>
+        <rect x="3" y="9" width="7" height="5" fill="#6b727a"/>
+        <rect x="4" y="10" width="5" height="3" fill="#8b929c"/>
+        <rect x="10" y="11" width="3" height="2" fill="#5e646b"/>
+        <rect x="12" y="8" width="2" height="4" fill="#5e646b"/>
+        <rect x="3" y="14" width="2" height="2" fill="#aeb5bf"/>
+        <rect x="8" y="14" width="2" height="2" fill="#aeb5bf"/>
+      </svg>`;
+      document.body.appendChild(cat);
+      document.body.classList.add('shake');
+      tone(520, 0.14, 'triangle', 0.22, 820);
+      await wait(550);
+      boom();
+      await wait(1200);
+      document.body.classList.remove('shake');
+      cat.remove();
+      if (my !== runId) return;
+    }
+
+    // Swap player and bot colors so both sides trade positions on the board
+    const oldPlayer = playerColor;
+    playerColor = botColor;
+    botColor = oldPlayer;
+    sel = null;
+    draw();
+    say(`The cat swapped the board! You are now ${playerColor === 'w' ? 'White' : 'Black'}. ${turn()}`);
+  }
+
+  function prepareMatch() {
+    runId++;
+    g = new Chess();
+    sel = null;
+    lastMove = null;
+    lockedMove = null;
+    gojoExtraMoves = 0;
+    gojoRageUsed = false;
+    roriCatUsed = false;
+    roriStealTier = 0;
+    roriCapturedPoints = 0;
+    kishibeQueenTaken = false;
+    busy = true;
+    over = false;
+    playerColor = 'w';
+    botColor = 'b';
+    const provEl = $('proverb');
+    if (provEl) provEl.textContent = PROVERBS[(Math.random() * PROVERBS.length) | 0];
+    if (bot && bot[0] === 'Joseph Joestar') {
+      josephOutfitIdx = Math.floor(Math.random() * JOSEPH_OUTFITS.length);
+    }
+    if (bot && bot[0] === 'test') {
+      g.load('4k3/8/8/8/8/8/R6R/4K3 w - - 0 1');
+    }
+    theme();
+    hide();
+    draw();
+    $('startOverlay').hidden = false;
+    say(bot ? `Ready vs ${bot[0]}! Press START to flip for color.` : 'Press START to begin!');
+  }
+
+  async function beginMatch() {
+    const my = ++runId;
+    audio();
+    $('startOverlay').hidden = true;
+    if (bot) {
+      const ok = await flipStartColor(my);
+      if (!ok) return;
+      if (bot[0] === 'test') {
+        const fen = playerColor === 'w'
+          ? '4k3/8/8/8/8/8/R6R/4K3 w - - 0 1'
+          : '4k3/r6r/8/8/8/8/8/4K3 b - - 0 1';
+        g.load(fen);
+      } else if (bot[0] === 'Cthulhu') {
+        // Cthulhu ability: vanish both of the player's knights at match start
+        const kSqs = playerColor === 'w' ? ['b1', 'g1'] : ['b8', 'g8'];
+        kSqs.forEach(sq => g.remove(sq));
+        draw();
+        say('Cthulhu devoured your knights!');
+        await wait(1100);
+        if (my !== runId) return;
+      } else if (bot[0] === 'Rudy') {
+        // Rudy ability: 2 extra pawns pushed forward in front of his rooks
+        const pSqs = botColor === 'w' ? ['a3', 'h3'] : ['a6', 'h6'];
+        pSqs.forEach(sq => g.put({ type: 'p', color: botColor }, sq));
+      } else if (bot[0] === 'Christian G.') {
+        // Christian G. opening: drinks Pepsi Max and gets 3 guaranteed moves in a row
+        gojoExtraMoves = 3;
+        await playPepsiMaxAnim(my);
+        if (my !== runId) return;
+      } else if (bot[0] === 'Rori') {
+        // Hide coin flip modal first so the paw animation plays cleanly over the board
+        hide();
+        draw();
+        await wait(250);
+        if (my !== runId) return;
+
+        // Rori opening: her cat stretches its paw and steals 1 bishop, 1 rook, and 2 pawns
+        const stealPlan = [
+          { type: 'b', max: 1 },
+          { type: 'r', max: 1 },
+          { type: 'p', max: 2 }
+        ];
+        const stolen = [];
+        const boardNow = g.board();
+        for (const item of stealPlan) {
+          const candidates = [];
+          for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+              const p = boardNow[r][c];
+              if (p && p.color === playerColor && p.type === item.type) {
+                candidates.push('abcdefgh'[c] + (8 - r));
+              }
+            }
+          }
+          for (let i = 0; i < Math.min(item.max, candidates.length); i++) {
+            stolen.push({ sq: candidates[i], type: item.type });
+          }
+        }
+        if (stolen.length) {
+          await roriPawSteal(stolen, my, "Rori's cat is stealing your pieces!");
+          if (my !== runId) return;
+        }
+      }
+    }
+    hide();
+    draw();
+    busy = false;
+    say(turn());
+    robot();
+  }
+
+  // Dev Console logic (vizibil doar pentru username: kyzodev99, parolă: kyzo9990)
+  const devBtn = $('devBtn');
+  const devPanel = $('devPanel');
+  const devMsg = $('devMsg');
+  const devDelModeBtn = $('devDelMode');
+
+  function updateDevVisibility() {
+    const u = getUsername();
+    const allowed = u === 'kyzodev99';
+    devBtn.hidden = !allowed;
+    if (!allowed) {
+      devPanel.hidden = true;
+      devDeleteMode = false;
+      devDelModeBtn.textContent = 'Delete Mode: OFF';
+      devDelModeBtn.classList.remove('dev-active');
+      if (bot && bot[0] === 'test') {
+        bot = null;
+        prepareMatch();
+      }
+    }
+    rebuildModeOptions();
+    if (u === '5005') {
+      say('𝕾𝖊𝖈𝖗𝖊𝖙 5005 𝖚𝖓𝖑𝖔𝖈𝖐𝖊𝖉 — ▓▒░ Your luck is now absolute! ░▒▓');
+    }
+  }
+  $('username').addEventListener('input', updateDevVisibility);
+  updateDevVisibility();
+
+  devBtn.onclick = () => {
+    devPanel.hidden = !devPanel.hidden;
+    if (!devPanel.hidden && !devUnlocked) $('devPass').focus();
+  };
+  $('devClose').onclick = () => { devPanel.hidden = true; };
+
+  function tryUnlockDev() {
+    if ($('devPass').value === 'kyzo9990') {
+      devUnlocked = true;
+      $('devAuth').hidden = true;
+      $('devTools').hidden = false;
+      $('devPass').value = '';
+      devMsg.textContent = 'Unlocked!';
+      tone(700, 0.1, 'triangle', 0.14);
+    } else {
+      devMsg.textContent = 'Wrong password!';
+      tone(180, 0.14, 'sawtooth', 0.14, 90);
+    }
+  }
+  $('devUnlock').onclick = tryUnlockDev;
+  $('devPass').onkeydown = e => { if (e.key === 'Enter') tryUnlockDev(); };
+
+  devDelModeBtn.onclick = () => {
+    devDeleteMode = !devDeleteMode;
+    devDelModeBtn.textContent = `Delete Mode: ${devDeleteMode ? 'ON' : 'OFF'}`;
+    devDelModeBtn.classList.toggle('dev-active', devDeleteMode);
+    devMsg.textContent = devDeleteMode ? 'Click any piece to delete.' : '';
+  };
+
+  $('devDelSq').onclick = () => {
+    const sq = ($('devSq').value || '').trim().toLowerCase();
+    if (!/^[a-h][1-8]$/.test(sq)) {
+      devMsg.textContent = 'Invalid square (ex: e2)';
+      return;
+    }
+    const p = g.get(sq);
+    if (!p) { devMsg.textContent = `Empty: ${sq}`; return; }
+    if (p.type === 'k') { devMsg.textContent = "Can't delete King!"; return; }
+    g.remove(sq);
+    if (sel === sq) sel = null;
+    draw();
+    devMsg.textContent = `Deleted ${sq}!`;
+    $('devSq').value = '';
+    tone(240, 0.08, 'sawtooth', 0.12, 120);
+  };
+  $('devSq').onkeydown = e => { if (e.key === 'Enter') $('devDelSq').click(); };
+
+  $('startBtn').onclick = beginMatch;
+  $('new').onclick = () => { audio(); prepareMatch(); };
+  $('mode').onchange = e => {
+    bot = e.target.value === '' ? null : B[+e.target.value];
+    audio();
+    prepareMatch();
+  };
+  $('mu').onclick = () => {
+    mute = !mute;
+    audio();
+    if (out) out.gain.value = mute ? 0 : 1;
+    $('mu').textContent = mute ? 'Unmute' : 'Mute';
+  };
+
+  prepareMatch();
+})();
+</script>
+</body>
+</html>
